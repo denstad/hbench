@@ -520,7 +520,7 @@ def get_lang_specs(cc: str) -> dict[str, dict]:
             "ext": "fire",
             "tool": "fire",
             "version_cmd": ["fire", "--version"],
-            "compile": lambda src, out: ["fire", "build", str(src), "-o", str(out)],
+            "compile": lambda src, out: ["fire", "build", str(src), "--fast", "-o", str(out)],
             "run": lambda src, out: [str(out)],
         },
         "blood": {
@@ -749,7 +749,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Run hbench cross-language benchmark suite.")
     parser.add_argument(
         "--langs",
-        default="c,cpp,zig,rs,d,v,go,cs,scala,h,hv,aln,metl,swt,blood,ocaml,rb,php",
+        default="c,cpp,zig,rs,d,v,go,cs,scala,h,hv,aln,metl,swt,blood,ocaml,rb,php,fire",
         help="Comma-separated languages (c,cpp,zig,rs,d,v,go,cs,scala,h,hv,aln,metl,swt,blood,ocaml,rb,php,fire)",
     )
     parser.add_argument("--cc", default="gcc", help="C compiler binary (default: gcc)")

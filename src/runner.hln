@@ -54,6 +54,7 @@ class RunOptions
     @langs.push("ocaml")
     @langs.push("rb")
     @langs.push("php")
+    @langs.push("fire")
     @targets = Array[String].new()
     @warmup = 1
     @runs = 5
@@ -1019,6 +1020,7 @@ def compile_bench_lang_timed(lang: String, cc: String, src: String, out_bin: Str
   elsif lang == "fire"
     argv.push("build")
     argv.push(src)
+    argv.push("--fast")
     argv.push("-o")
     argv.push(out_bin)
   else

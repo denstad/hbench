@@ -166,6 +166,10 @@ def test_strip_comments_all_languages() -> Void
   php_out = lev.strip_comments("$s = \"// keep\"; # drop1\n/* drop2 */ // drop3\n", "php")
   test.assert(str.contains(php_out, "\"// keep\""), "php preserves slash inside string")
   test.assert(!str.contains(php_out, "drop1") and !str.contains(php_out, "drop2") and !str.contains(php_out, "drop3"), "php strips hash, block, and line comments")
+
+  fire_out = lev.strip_comments("let s := \"-- keep\" -- drop\n", "fire")
+  test.assert(str.contains(fire_out, "\"-- keep\""), "fire preserves double-dash inside string")
+  test.assert(!str.contains(fire_out, "drop"), "fire strips double-dash line comment")
 end
 
 def test_normalize_and_formatting() -> Void
@@ -190,17 +194,17 @@ def test_normalize_and_formatting() -> Void
 end
 
 def test_mds_and_mst_properties() -> Void
-  mat = StaticArray[F64, 324].zero()
+  mat = StaticArray[F64, 361].zero()
   i: Usize = 0
-  while i < 18
+  while i < 19
     j: Usize = 0
-    while j < 18
+    while j < 19
       if i != j
         diff = (i.to_i32 - j.to_i32)
         if diff < 0
           diff = -diff
         end
-        mat[i * 18 + j] = diff.to_f64 * 0.1
+        mat[i * 19 + j] = diff.to_f64 * 0.1
       end
       j += 1
     end
@@ -209,7 +213,7 @@ def test_mds_and_mst_properties() -> Void
   mds = lev.compute_mds_2d(mat)
   test.assert(mds.var_exp > 0.9, "1D metric variance explained > 0.9")
   mst = lev.compute_mst(mat)
-  test.assert_eq_i64(mst.count.to_i64, 17, "mst edge count for 18 nodes")
+  test.assert_eq_i64(mst.count.to_i64, 18, "mst edge count for 19 nodes")
 end
 
 def test_dataset_and_scope_views() -> Void
@@ -217,7 +221,7 @@ def test_dataset_and_scope_views() -> Void
   ds = lev.compute_dataset(root)
   test.assert_eq_str(ds.error_msg, "", "dataset loads without error")
   test.assert_eq_u64(ds.benchmarks.len.to_u64, 20, "all 20 benchmarks loaded")
-  test.assert_eq_i64(ds.total_files.to_i64, 360, "20x18 = 360 source files")
+  test.assert_eq_i64(ds.total_files.to_i64, 380, "20x19 = 380 source files")
   test.assert(ds.total_loc > 1000, "total_loc > 1000")
 
   # All, ST, MT, and single-benchmark scope checks
@@ -225,7 +229,7 @@ def test_dataset_and_scope_views() -> Void
   si: Usize = 0
   while si < scopes.len
     sv = ds.build_scope_view(scopes[si].to_i32, lev.metric_token)
-    test.assert_eq_i64(sv.mst.count.to_i64, 17, "scope mst has 17 edges")
+    test.assert_eq_i64(sv.mst.count.to_i64, 18, "scope mst has 18 edges")
     test.assert(sv.min_dist <= sv.mean_dist and sv.mean_dist <= sv.max_dist, "scope min <= mean <= max")
     test.assert(sv.mds.var_exp > 0.0, "scope MDS variance explained > 0")
     i: Usize = 0
