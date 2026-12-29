@@ -305,7 +305,7 @@ class TestHbenchHarness(unittest.TestCase):
             self.assertEqual(proc_py.returncode, 0, proc_py.stdout + "\n" + proc_py.stderr)
             gm_py_txt = (py_out / "hbench_geomean.svg").read_text(encoding="utf-8")
             self.assertIn("<svg ", gm_py_txt)
-            self.assertIn("#0d0e11", gm_py_txt)
+            self.assertIn("#0a0a0c", gm_py_txt)
             self.assertIn("Cinema", gm_py_txt)
             self.assertIn("01_sieve", (py_out / "hbench_heatmap.svg").read_text(encoding="utf-8"))
             self.assertTrue((py_out / "index.html").is_file())
