@@ -122,6 +122,10 @@ hlbench gui --theme dark
 - In `08_binary_trees` and `20_mt_binary_trees`, C, C++, Zig, and H (`@[nogc]` `Heap.alloc`/`Heap.free` under `--no-gc`) manually/RAII allocate and free nodes, Rust and Blood use `Box` ownership, Metal uses a static arena with a free list and explicit stack, Fire uses flat index-arena `ByteBuf`s, Sweat allocates `Box` tree nodes, and HV, Alien, D, V, Go, C#, Scala, OCaml, Ruby, and PHP rely on garbage collection / reference counting. Interpret those two workloads accordingly rather than as identical memory management.
 - These are synthetic microbenchmarks intended to inspect single-threaded and multi-threaded compiler and runtime behavior; real application performance varies by workload, hardware, and toolchain version. Recorded sample tables and version history live in [CHANGELOG.md](CHANGELOG.md).
 
+## Contributing
+
+Contributions for bug fixes, new benchmark workloads, and language ports (or improvements to an existing port) are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for build/test commands, `RESULT=` parity checks, and pull request guidelines, and [METHODOLOGY.md](METHODOLOGY.md) for measurement rules.
+
 ## License
 
 BSD 3-Clause License (BSD-3-Clause) — see [LICENSE](LICENSE).
