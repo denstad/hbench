@@ -2,7 +2,7 @@
 
 [![License: BSD-3-Clause](https://img.shields.io/badge/License-BSD_3--Clause-green.svg)](LICENSE)
 
-Cross-language synthetic benchmark suite comparing **H** (`.hln`) against **C**, **C++**, **Zig**, **Rust**, **D**, **V**, **Go**, **C#**, **Scala**, **HV** (`.hlv`), **Alien** (`.aln`), **Metal** (`.metl`), **Sweat** (`.swt`), **Blood** (`.blood`), **Python** (`.py`), **Ruby** (`.rb`), and **PHP** (`.php`), plus optional **Fire** (`.fire`) ports for select workloads, on identical algorithms, inputs, and deterministic outputs.
+Cross-language synthetic benchmark suite comparing **H** (`.hln`) against **C**, **C++**, **Zig**, **Rust**, **D**, **V**, **Go**, **C#**, **Scala**, **HV** (`.hlv`), **Alien** (`.aln`), **Metal** (`.metl`), **Sweat** (`.swt`), **Blood** (`.blood`), **OCaml** (`.ml`), **Ruby** (`.rb`), **PHP** (`.php`), and **Fire** (`.fire`) on identical algorithms, inputs, and deterministic outputs.
 
 ## Purpose
 
@@ -21,7 +21,7 @@ The repository also includes the native `hlbench` CLI and `hlbench-gui` desktop 
 | `benchmarks/05_quicksort` | Iterative Hoare quicksort + insertion cutoff (`u64`) | Branch prediction, indirect swaps, partitioning |
 | `benchmarks/06_sha256` | Pure-language streaming SHA-256 over `128 MiB` | 32-bit rotates, unrolled compression loops, endian loads |
 | `benchmarks/07_hashmap` | Open-addressing linear-probing hash table churn | Random memory access, hashing, probing, tombstones |
-| `benchmarks/08_binary_trees` | Heap-allocated binary tree churn (`depth 4..16`) | Allocator and GC throughput (GC/RC in HV/Alien/D/V/Go/C#/Scala/Python/Ruby/PHP, manual/RAII in C/C++/Zig/Rust/Blood/H `--no-gc`, static arena in Metal, `Box` nodes in Sweat) |
+| `benchmarks/08_binary_trees` | Heap-allocated binary tree churn (`depth 4..16`) | Allocator and GC throughput (GC/RC in HV/Alien/D/V/Go/C#/Scala/OCaml/Ruby/PHP, manual/RAII in C/C++/Zig/Rust/Blood/H `--no-gc`, static arena in Metal, flat index-arena `ByteBuf` in Fire, `Box` nodes in Sweat) |
 | `benchmarks/09_json_parse` | Recursive-descent JSON parser over synthetic records | Byte scanning, string/number parsing, recursion |
 | `benchmarks/10_dijkstra` | Sparse directed graph shortest paths (`200k` nodes) | Binary min-heap, irregular graph traversal, dynamic buffers |
 | `benchmarks/11_fft` | In-place radix-2 Cooley-Tukey 1D FFT (`N = 262,144`, `12` passes) | Complex `f64` butterfly loops, bit-reversal, `sin`/`cos` |
@@ -71,7 +71,7 @@ make install
 
 ## Running
 
-Prerequisites on `PATH` (for the full suite): `gcc` (or `clang`), `g++` (or `clang++`), `zig`, `rustc`, `ldc2`, `v`, `go`, `dotnet`, `scalac` (`java`/`scala`), `hlc`, `hvc`, `alien`, `metal`, `sweat`, `blood`, `python3`, `ruby`, and `php` (plus optional `fire` for `01`–`05`).
+Prerequisites on `PATH` (for the full suite): `gcc` (or `clang`), `g++` (or `clang++`), `zig`, `rustc`, `ldc2`, `v`, `go`, `dotnet`, `scalac` (`java`/`scala`), `hlc`, `hvc`, `alien`, `metal`, `sweat`, `blood`, `ocamlopt`, `ruby`, `php`, and `fire`.
 
 ```sh
 # Compile and verify exact RESULT= parity across all default languages
@@ -83,7 +83,7 @@ python3 scripts/run.py --warmup 1 --runs 5
 # Run in-process steady-state iterations (C, H, HV, and Alien)
 python3 scripts/run.py --steady --langs c,h,hv,aln --warmup 2 --runs 10
 
-# Run a subset of benchmarks or languages (including optional fire for 01..05)
+# Run a subset of benchmarks or languages
 python3 scripts/run.py --only 01_sieve --langs c,h,blood,metl,swt,fire
 
 # Native hlbench prints mean/sd/p95/ratio/Geomean (interleaved by default; use --grouped for consecutive runs)
@@ -97,7 +97,7 @@ hlbench gui --theme dark
 
 ## Fairness & Measurement Notes
 
-- All full-coverage languages implement the same algorithm, constants, PRNG (`SplitMix64`), and workload size for each benchmark; Fire covers `01`–`05`.
+- All 19 languages implement the same algorithm, constants, PRNG (`SplitMix64`), and workload size for each benchmark (Fire's `parFor` pool caps at 8 threads in `0.0.3.12` for `16`–`20` vs 16 threads in other ports).
 - Default release optimization flags per toolchain:
   - **C:** `gcc -O3 -std=c11 -pthread -lm` (or `--cc clang`)
   - **C++:** `g++ -O3 -std=c++20 -pthread -lm` (or `clang++` with `--cc clang`)
@@ -114,12 +114,12 @@ hlbench gui --theme dark
   - **Metal:** `metal build <src> --io [--workers] --opt -o <out>` (`--workers` enabled for `_mt_` benchmarks)
   - **Sweat:** `sweat build <src> --release -o <out>`
   - **Blood:** `blood build --release --opt 3 -o <out>`
-  - **Python:** `python3 -O` (`.pyc` compiled; `os.fork()` workers for `16`–`20` with `ThreadPoolExecutor` fallback)
-  - **Ruby:** `ruby` (`ruby -c` checked; `Process.fork` workers for `16`–`20` with `Thread` fallback)
+  - **OCaml:** `ocamlopt -O2 -nodynlink` (staged in build dir; OCaml 5 `Domain.spawn` workers for `16`–`20`)
+  - **Ruby:** `ruby` (`ruby -c` checked; auto-detects and runs with `--yjit --yjit-call-threshold=1` when supported; `Process.fork` workers for `16`–`20` with `Thread` fallback)
   - **PHP:** `php -d opcache.enable_cli=1 -d opcache.jit=tracing -d opcache.jit_buffer_size=64M -d memory_limit=-1` (`php -l` checked; `ext-parallel` workers for `16`–`20` with fallback)
-  - **Fire:** `fire build <src> -o <out>` (optional; `01`–`05` only)
-- Default timings measure full process wall-clock duration and check every run against fixed reference outputs in `benchmarks/expected.json`, so **C# (.NET)**, **Scala (JVM)**, **Python**, **Ruby**, and **PHP** include runtime/VM startup and any JIT compilation on each invocation. Both runners rotate languages in interleaved order by default (`--interleave`; pass `--grouped` to run each language consecutively). `--steady` runs in-process warmup and timed iterations using `CLOCK_MONOTONIC` (currently supported for C, H, HV, and Alien). Native `hlbench` additionally supports `--no-rebuild`, `--compile-time`, `--binary-size`, `--csv`, `--baseline`, and `--chart <dir>` / `hlbench chart` with `--theme <name|path>` (shared `hlgui` presets or custom `.toml`/`.json` themes), reporting sample mean, sample stddev (`sd`), `p95`, ratio vs the first selected language, Linux `/proc/cpuinfo` CPU model, and a `Geomean` summary row; `scripts/run.py` reports median/min/max and supports `--json`, `--chart`, and `--theme`. See [METHODOLOGY.md](METHODOLOGY.md) for measurement boundaries and caveats.
-- In `08_binary_trees` and `20_mt_binary_trees`, C, C++, Zig, and H (`@[nogc]` `Heap.alloc`/`Heap.free` under `--no-gc`) manually/RAII allocate and free nodes, Rust and Blood use `Box` ownership, Metal uses a static arena with a free list and explicit stack, Sweat allocates `Box` tree nodes, and HV, Alien, D, V, Go, C#, Scala, Python, Ruby, and PHP rely on garbage collection / reference counting. Interpret those two workloads accordingly rather than as identical memory management.
+  - **Fire:** `fire build <src> --fast -o <out>` (note: `fire 0.0.3.12` `--fast` currently adjusts linker flags only, and `parFor` caps at 8 threads for `16`–`20`)
+- Default timings measure full process wall-clock duration and check every run against fixed reference outputs in `benchmarks/expected.json`, so **C# (.NET)**, **Scala (JVM)**, **Ruby**, and **PHP** include runtime/VM startup and any JIT compilation on each invocation. Both runners rotate languages in interleaved order by default (`--interleave`; pass `--grouped` to run each language consecutively). `--steady` runs in-process warmup and timed iterations using `CLOCK_MONOTONIC` (currently supported for C, H, HV, and Alien). Native `hlbench` additionally supports `--no-rebuild`, `--compile-time`, `--binary-size`, `--csv`, `--baseline`, and `--chart <dir>` / `hlbench chart` with `--theme <name|path>` (shared `hlgui` presets or custom `.toml`/`.json` themes), reporting sample mean, sample stddev (`sd`), `p95`, ratio vs the first selected language, Linux `/proc/cpuinfo` CPU model, and a `Geomean` summary row; `scripts/run.py` reports median/min/max and supports `--json`, `--chart`, and `--theme`. See [METHODOLOGY.md](METHODOLOGY.md) for measurement boundaries and caveats.
+- In `08_binary_trees` and `20_mt_binary_trees`, C, C++, Zig, and H (`@[nogc]` `Heap.alloc`/`Heap.free` under `--no-gc`) manually/RAII allocate and free nodes, Rust and Blood use `Box` ownership, Metal uses a static arena with a free list and explicit stack, Fire uses flat index-arena `ByteBuf`s, Sweat allocates `Box` tree nodes, and HV, Alien, D, V, Go, C#, Scala, OCaml, Ruby, and PHP rely on garbage collection / reference counting. Interpret those two workloads accordingly rather than as identical memory management.
 - These are synthetic microbenchmarks intended to inspect single-threaded and multi-threaded compiler and runtime behavior; real application performance varies by workload, hardware, and toolchain version. Recorded sample tables and version history live in [CHANGELOG.md](CHANGELOG.md).
 
 ## License
