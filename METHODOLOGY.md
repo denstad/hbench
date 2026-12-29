@@ -2,7 +2,8 @@
 
 hbench compares these implementations on fixed synthetic workloads. Its results
 apply to the selected compiler versions, flags, machine, and measurement mode.
-They do not establish a universal ranking of languages.
+They do not establish a universal ranking of languages. Published 19-language
+results are recorded in [`BENCHMARKS.md`](BENCHMARKS.md).
 
 ## Correctness
 
@@ -65,11 +66,16 @@ with default GC behavior. Dynamic languages (Ruby, PHP) may use idiomatic
 standard-library primitives where appropriate rather than penalizing interpreter
 overhead unnecessarily, while matching identical inputs, algorithms, and checksums.
 
-The tree workloads compare several allocation systems: general heap allocation,
-ownership, managed objects, and Metal's static arena. They cannot isolate
-compiler arithmetic performance or compare identical memory-management policies.
+The tree workloads compare several allocation systems: general heap allocation
+(including H's `-O3 --no-gc` builds, which use `Heap.alloc`/`Heap.free`),
+ownership, managed objects (including HV, which runs H's GC inside its
+dual-plane sandbox on `08` and `20`), and Metal's static arena. They cannot
+isolate compiler arithmetic performance or compare identical memory-management
+policies.
 
-Parallel workloads request 16 workers. OCaml uses native OCaml 5 domains
+Parallel workloads request 16 workers. Fire's `parFor` worker pool caps at
+`MAX_THREADS = 8` in `0.0.3.12` (and `--fast` only changes linker flags in
+that release). OCaml uses native OCaml 5 domains
 (`Domain.spawn`). Ruby runs with `--yjit --yjit-call-threshold=1` when YJIT is
 available in the installed Ruby binary, and uses processes where fork is
 available and thread fallbacks elsewhere; these have different sharing and
