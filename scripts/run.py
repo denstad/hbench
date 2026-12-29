@@ -371,6 +371,16 @@ def get_lang_specs(cc: str) -> dict[str, dict]:
         shutil.copyfile(src, staged_ml)
         return ["ocamlopt", "-O2", "-nodynlink", str(staged_ml), "-o", str(out)]
 
+    def build_koru(src: Path, out: Path) -> list[str]:
+        stage_dir = BUILD_DIR / f"koru_{src.parent.name}"
+        stage_dir.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(src, stage_dir / "bench.kz")
+        return [
+            "sh",
+            "-c",
+            f"cd '{stage_dir}' && koruc -OReleaseFast bench.kz && cp a.out '{out.resolve()}' && chmod +x '{out.resolve()}'",
+        ]
+
     def build_blood(src: Path, out: Path) -> list[str]:
         stage_dir = BUILD_DIR / f"blood_{src.parent.name}"
         src_dir = stage_dir / "src"
@@ -380,6 +390,10 @@ def get_lang_specs(cc: str) -> dict[str, dict]:
         )
         shutil.copyfile(src, src_dir / "main.blood")
         db_dir = stage_dir / ".blood" / "store"
+        db_dir.mkdir(parents=True, exist_ok=True)
+        os.chmod(stage_dir, 0o700)
+        os.chmod(db_dir.parent, 0o700)
+        os.chmod(db_dir, 0o700)
         return [
             "sh",
             "-c",
@@ -521,6 +535,14 @@ def get_lang_specs(cc: str) -> dict[str, dict]:
             "tool": "fire",
             "version_cmd": ["fire", "--version"],
             "compile": lambda src, out: ["fire", "build", str(src), "--fast", "-o", str(out)],
+            "run": lambda src, out: [str(out)],
+        },
+        "koru": {
+            "label": "Koru (koruc)",
+            "ext": "kz",
+            "tool": "koruc",
+            "version_cmd": ["koruc", "--version"],
+            "compile": build_koru,
             "run": lambda src, out: [str(out)],
         },
         "blood": {

@@ -55,6 +55,7 @@ class RunOptions
     @langs.push("rb")
     @langs.push("php")
     @langs.push("fire")
+    @langs.push("koru")
     @targets = Array[String].new()
     @warmup = 1
     @runs = 5
@@ -323,6 +324,8 @@ def lang_tool(lang: String, cc: String) -> String
     return "php"
   elsif lang == "fire"
     return "fire"
+  elsif lang == "koru"
+    return "koruc"
   end
   ""
 end
@@ -334,6 +337,8 @@ def lang_ext(lang: String) -> String
     return "hlv"
   elsif lang == "ocaml"
     return "ml"
+  elsif lang == "koru"
+    return "kz"
   end
   lang
 end
@@ -377,6 +382,8 @@ def lang_label(lang: String, cc: String) -> String
     return "PHP (php)"
   elsif lang == "fire"
     return "Fire (fire)"
+  elsif lang == "koru"
+    return "Koru (koruc)"
   end
   lang
 end
@@ -994,7 +1001,7 @@ def compile_bench_lang_timed(lang: String, cc: String, src: String, out_bin: Str
     db_dir = path.join(stage_dir, ".blood/store")
     prog = "sh"
     argv.push("-c")
-    argv.push("cd '#{stage_dir}' && blood build --db '#{db_dir}' bench.main --release --opt 3 -o '#{out_bin}'")
+    argv.push("mkdir -p '#{db_dir}' && chmod 700 '#{stage_dir}' '#{path.join(stage_dir, ".blood")}' '#{db_dir}' && cd '#{stage_dir}' && blood build --db '#{db_dir}' bench.main --release --opt 3 -o '#{out_bin}'")
   elsif lang == "aln"
     argv.push("--file")
     argv.push(src)
@@ -1023,6 +1030,18 @@ def compile_bench_lang_timed(lang: String, cc: String, src: String, out_bin: Str
     argv.push("--fast")
     argv.push("-o")
     argv.push(out_bin)
+  elsif lang == "koru"
+    stage_dir = out_bin + "_koru_pkg"
+    _ = fs.mkdir_all(stage_dir)
+    content_opt = fs.read_file(src)
+    if content_opt == nil
+      process.eputs("  [koru] cannot read #{src}")
+      return false
+    end
+    _ = fs.write_file(path.join(stage_dir, "bench.kz"), content_opt)
+    prog = "sh"
+    argv.push("-c")
+    argv.push("cd '#{stage_dir}' && koruc -OReleaseFast bench.kz && cp a.out '#{out_bin}' && chmod +x '#{out_bin}'")
   else
     process.eputs("  [#{lang}] unsupported language")
     return false
