@@ -1465,6 +1465,27 @@ tbody tr {
   text-decoration: underline;
 }
 
+.footer-disclaimer {
+  max-inline-size: var(--container);
+  margin-inline: auto;
+  margin-block: 12px 0;
+  padding-block-start: 12px;
+  border-block-start: 1px solid var(--rule);
+  font-size: 0.76rem;
+  line-height: 1.5;
+  color: var(--ink-faint);
+}
+
+.footer-disclaimer a {
+  color: var(--ink-muted);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.footer-disclaimer a:hover {
+  color: var(--ink);
+}
+
 .not-found-main {
   flex: 1;
   display: flex;

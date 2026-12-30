@@ -6,7 +6,8 @@ Third-Party Notices for hbench & langbench.org
 The `langbench.org` website (`site/public/logos/`) displays the official
 verbatim logos of each benchmarked programming language for nominative
 identification in benchmark results. All trademarks and logos remain the
-property of their respective owners.
+property of their respective owners. Neither H nor the H Project is affiliated
+with or endorsed by them.
 
 1. C (`site/public/logos/c.svg`)
    - Source: https://upload.wikimedia.org/wikipedia/commons/1/18/C_Programming_Language.svg

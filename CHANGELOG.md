@@ -4,6 +4,8 @@ All notable changes and recorded benchmark samples for `hbench` are documented i
 
 ## [Unreleased]
 
+- Added a logo/trademark ownership and non-endorsement disclaimer to the shared `langbench.org` footer (`site/src/layouts/Base.astro`, `site/src/styles/global.css`) and `THIRD_PARTY_NOTICES.txt`.
+
 ## [0.6.0] - 2026-12-29
 
 ### Added
