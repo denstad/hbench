@@ -29,8 +29,8 @@ generation, output, runtime startup, JIT compilation, and process teardown.
 Separate warmup processes warm operating-system caches; they do not warm the JIT
 in a later process. Use these results for complete program latency.
 
-`--steady` measures repeated entry-point calls inside one process for C, H, HV,
-and Alien. Other languages currently have no steady mode. Allocations, setup,
+`--steady` measures repeated entry-point calls inside one process for C, H, and
+HV. Other languages currently have no steady mode. Allocations, setup,
 cleanup, and result printing within an entry point remain inside its interval.
 Each language runs in a separate session, so steady sessions are not interleaved.
 Do not combine steady and process-lifetime measurements into one ranking.
@@ -48,16 +48,16 @@ reports also record the timed execution order. Raw samples are preserved.
 ## C-Controlled Ranking & 3-Pass Protocol (`langbench.org`)
 
 Official rankings published on [langbench.org](https://langbench.org) are
-tested on an **AMD Ryzen 9 7950X on Linux (`x86_64`)** across all 32 ranked
+tested on an **AMD Ryzen 9 7950X on Linux (`x86_64`)** across all 28 ranked
 languages and all 20 workloads using 3 full independent interleaved passes:
 
 - **Cold interleaved runs:** 3 passes × (`1` warmup + `3` timed runs) = `9` timed
-  samples per `(language, workload)` cell (`5,760` total timed cold samples).
+  samples per `(language, workload)` cell (`5,040` total timed cold samples).
 - **Steady-state runs (`--steady`, separate table):** 3 passes × (`2` warmups +
-  `5` timed iterations) = `15` timed samples per cell for C, H, HV, and Alien
-  (`1,200` total steady samples). Steady-state timings are never mixed into
+  `5` timed iterations) = `15` timed samples per cell for C, H, and HV
+  (`900` total steady samples). Steady-state timings are never mixed into
   cold-process rankings.
-- **Control baseline:** `C (gcc -O3 -std=c11 -pthread -lm)` is anchored at
+- **Control baseline:** `C (gcc -O3 -std=c23 -pthread -lm)` is anchored at
   `1.000x` (`Score 100.0`) on every workload. For each language `L` and
   workload `w`, `ratio(L, w) = median_9(L, w) / median_9(C, w)`.
 - **Equal 1/20 geometric mean:** The primary ranking computes the geometric mean
@@ -104,8 +104,8 @@ overhead unnecessarily, while matching identical inputs, algorithms, and checksu
 
 The tree workloads compare several allocation systems: general heap allocation
 (including H's `-O3 --no-gc` builds, which use `Heap.alloc`/`Heap.free`),
-ownership, managed objects (including HV, which runs H's GC inside its
-dual-plane sandbox on `08` and `20`), and Metal's static arena. They cannot
+ownership, and managed objects (including HV, which runs H's GC inside its
+dual-plane sandbox on `08` and `20`). They cannot
 isolate compiler arithmetic performance or compare identical memory-management
 policies.
 
@@ -151,8 +151,8 @@ better**:
   the timing suite (including `hlc -O3 --no-gc` for H) and must print the exact
   `RESULT=` line from `benchmarks/expected.json` on every measured run.
 - **Interleaved sampling:** Each `(language, workload)` cell takes the median
-  Peak RSS across 3 interleaved runs (`1,920` total Peak RSS observations across
-  32 languages × 20 workloads).
+  Peak RSS across 3 interleaved runs (`1,680` total Peak RSS observations across
+  28 languages × 20 workloads).
 - **C-controlled ratio (lower is better):** `C (gcc -O3)` is anchored at `1.000x`
   (`Score 100.0`) on every workload. For each language `L` and workload `w`,
   `mem_ratio(L, w) = median_rss_kib(L, w) / median_rss_kib(C, w)`, combined via

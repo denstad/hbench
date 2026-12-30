@@ -26,9 +26,11 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 import chart as bench_chart  # noqa: E402
 
+EXCLUDED_ACTIVE_LANGS = {"aln", "metl", "lua", "cr"}
+
 LANG_META = {
-    "c": {"name": "C", "ext": "c", "tier": "Native AOT", "flags": "gcc -O3 -std=c11 -pthread -lm", "memory": "Manual (malloc/free)", "note": "Control baseline (1.000x / 100.0). Baseline x86_64 without -march=native.", "repo": "https://github.com/gcc-mirror/gcc"},
-    "cpp": {"name": "C++", "ext": "cpp", "tier": "Native AOT", "flags": "g++ -O3 -std=c++20 -pthread -lm", "memory": "Manual / RAII", "note": "C++20 with std::thread for parallel workloads.", "repo": "https://github.com/gcc-mirror/gcc"},
+    "c": {"name": "C", "ext": "c", "tier": "Native AOT", "flags": "gcc -O3 -std=c23 -pthread -lm", "memory": "Manual (malloc/free)", "note": "Control baseline (1.000x / 100.0). Baseline x86_64 without -march=native.", "repo": "https://github.com/gcc-mirror/gcc"},
+    "cpp": {"name": "C++", "ext": "cpp", "tier": "Native AOT", "flags": "g++ -O3 -std=c++26 -pthread -lm", "memory": "Manual / RAII", "note": "C++26 with std::thread for parallel workloads.", "repo": "https://github.com/gcc-mirror/gcc"},
     "zig": {"name": "Zig", "ext": "zig", "tier": "Native AOT", "flags": "zig build-exe -O ReleaseFast", "memory": "Manual allocator", "note": "ReleaseFast native builds.", "repo": "https://github.com/ziglang/zig"},
     "rs": {"name": "Rust", "ext": "rs", "tier": "Native AOT", "flags": "rustc -C opt-level=3", "memory": "Ownership / Box", "note": "Bounds checks enabled by default.", "repo": "https://github.com/rust-lang/rust"},
     "d": {"name": "D", "ext": "d", "tier": "Native AOT", "flags": "ldc2 -O3 -release -boundscheck=off", "memory": "GC (-boundscheck=off)", "note": "LDC LLVM backend; GC contention affects 20_mt_binary_trees.", "repo": "https://github.com/ldc-developers/ldc"},
@@ -161,9 +163,15 @@ def build_dataset(snapshot: dict) -> dict:
     mt_ids = [w["id"] for w in workloads_meta if w["threading"] == "multi-threaded"]
     comp18_ids = [wid for wid in w_ids if wid not in ("08_binary_trees", "20_mt_binary_trees")]
 
-    matrix_ms = snapshot["cold_matrix_ms"]
-    pass_meds = snapshot["cold_pass_medians_ms"]
-    lang_ids = list(snapshot["compilers"].keys())
+    matrix_ms = {
+        w: {lid: v for lid, v in row.items() if lid not in EXCLUDED_ACTIVE_LANGS}
+        for w, row in snapshot["cold_matrix_ms"].items()
+    }
+    pass_meds = {
+        w: {lid: v for lid, v in row.items() if lid not in EXCLUDED_ACTIVE_LANGS}
+        for w, row in snapshot["cold_pass_medians_ms"].items()
+    }
+    lang_ids = [lid for lid in snapshot["compilers"].keys() if lid not in EXCLUDED_ACTIVE_LANGS]
 
     # Compute rankings with C as 1.000x (Score 100.0) control
     lang_records = []
@@ -225,8 +233,11 @@ def build_dataset(snapshot: dict) -> dict:
             "fastest_ms": best_ms,
         })
 
-    steady_langs = snapshot["steady_langs"]
-    steady_ms = snapshot["steady_matrix_ms"]
+    steady_langs = [lid for lid in snapshot["steady_langs"] if lid not in EXCLUDED_ACTIVE_LANGS]
+    steady_ms = {
+        w: {lid: v for lid, v in row.items() if lid not in EXCLUDED_ACTIVE_LANGS}
+        for w, row in snapshot["steady_matrix_ms"].items()
+    }
     steady_summary = []
     for lid in steady_langs:
         a20 = geomean([steady_ms[w][lid] / steady_ms[w]["c"] for w in w_ids])
@@ -257,6 +268,8 @@ def build_dataset(snapshot: dict) -> dict:
             enriched_entries = []
             for e in task.get("entries", []):
                 lid = e["id"]
+                if lid in EXCLUDED_ACTIVE_LANGS:
+                    continue
                 meta = LANG_META.get(lid, {})
                 enriched_entries.append({
                     **e,
@@ -267,6 +280,8 @@ def build_dataset(snapshot: dict) -> dict:
                     "repo": meta.get("repo", ""),
                     "is_control": lid == "c",
                 })
+            for idx, entry in enumerate(enriched_entries, 1):
+                entry["rank"] = idx
             enriched_tasks.append({**task, "entries": enriched_entries})
         conciseness_data = {
             "schema_version": raw_conc.get("schema_version", 1),
@@ -280,7 +295,10 @@ def build_dataset(snapshot: dict) -> dict:
     mem_path = ROOT / "results" / "memory_20lang.json"
     if mem_path.is_file():
         raw_mem = json.loads(mem_path.read_text(encoding="utf-8"))
-        rss_mat = raw_mem["rss_matrix_kib"]
+        rss_mat = {
+            w: {lid: v for lid, v in row.items() if lid not in EXCLUDED_ACTIVE_LANGS}
+            for w, row in raw_mem["rss_matrix_kib"].items()
+        }
         mem_w_ids = [wid for wid in w_ids if wid in rss_mat]
         mem_st_ids = [wid for wid in mem_w_ids if "_mt_" not in wid]
         mem_mt_ids = [wid for wid in mem_w_ids if "_mt_" in wid]
@@ -385,12 +403,12 @@ def build_dataset(snapshot: dict) -> dict:
         },
         "caveats": [
             "Cold runs measure full process lifetime, including startup, runtime init, and JIT warmup.",
-            "C (gcc -O3 -std=c11 -pthread -lm) is fixed as the 1.000x (Score 100.0) control in every pass and every workload.",
+            "C (gcc -O3 -std=c23 -pthread -lm) is fixed as the 1.000x (Score 100.0) control in every pass and every workload.",
             "Only languages with 20/20 verified RESULT= output parity receive a rank.",
-            "08_binary_trees and 20_mt_binary_trees use different memory strategies across languages: manual/RAII (C, C++, Zig, H --no-gc, Koru, Dewdrop, Mach), Box ownership (Rust, Blood, Sweat), ARC/ORC (Swift, Nim), static arenas (Metal), flat index arenas (Fire), and GC/managed runtimes (HV, Alien, D, V, Go, Crystal, Haskell, Dart, OCaml, Kotlin, C#, F#, Scala, TypeScript, PHP, Elixir, Lua, Ruby). Use the Compute 18 view to exclude them.",
-            "Default release flags differ in ISA and safety defaults: Alien emits AVX2/FMA3 on x86_64; Rust, Go, C#, F#, Kotlin, Swift, Blood, Alien, and Sweat keep bounds checks on while C, C++, H (--no-gc), and D (-boundscheck=off) use unchecked compute indexing.",
+            "08_binary_trees and 20_mt_binary_trees use different memory strategies across languages: manual/RAII (C, C++, Zig, H --no-gc, Koru, Dewdrop, Mach), Box ownership (Rust, Blood, Sweat), ARC/ORC (Swift, Nim), flat index arenas (Fire), and GC/managed runtimes (HV, D, V, Go, Haskell, Dart, OCaml, Kotlin, C#, F#, Scala, TypeScript, PHP, Elixir, Ruby). Use the Compute 18 view to exclude them.",
+            "Default release flags differ in ISA and safety defaults: Rust, Go, C#, F#, Kotlin, Swift, Blood, and Sweat keep bounds checks on while C, C++, H (--no-gc), and D (-boundscheck=off) use unchecked compute indexing.",
             "HV runs inside its Dual-Plane Broker/Target seccomp-bpf + Landlock sandbox on every timed run.",
-            "Reported binary sizes for C# (.dll), F# (.dll), Kotlin (.jar), Scala (.jar), Elixir (.beam), TypeScript (.ts), PHP (.php), Lua (.lua), and Ruby (.rb) exclude the shared runtime/VM.",
+            "Reported binary sizes for C# (.dll), F# (.dll), Kotlin (.jar), Scala (.jar), Elixir (.beam), TypeScript (.ts), PHP (.php), and Ruby (.rb) exclude the shared runtime/VM.",
             "Small gaps (~1-2%) fall within run-to-run noise; inspect the 3-pass [min-max] spread before treating close ranks as distinct.",
         ],
         "languages": lang_records,

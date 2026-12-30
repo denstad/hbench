@@ -45,8 +45,6 @@ class RunOptions
     @langs.push("cs")
     @langs.push("h")
     @langs.push("hv")
-    @langs.push("aln")
-    @langs.push("metl")
     @langs.push("swt")
     @langs.push("blood")
     @langs.push("cpp")
@@ -57,14 +55,12 @@ class RunOptions
     @langs.push("fire")
     @langs.push("koru")
     @langs.push("nim")
-    @langs.push("lua")
     @langs.push("ts")
     @langs.push("fs")
     @langs.push("hs")
     @langs.push("kt")
     @langs.push("swift")
     @langs.push("dart")
-    @langs.push("cr")
     @langs.push("ex")
     @langs.push("dew")
     @langs.push("mach")
@@ -291,7 +287,7 @@ def print_benchmark_list(root_dir: String) -> Void
     i += 1
   end
   puts("\nTotal: #{names.len} benchmarks (ST: 01-15, MT: 16-20)")
-  puts("Languages: c,cpp,zig,rs,d,v,go,cs,scala,h,hv,aln,metl,swt,blood,ocaml,rb,php,fire,koru,nim,lua,ts,fs,hs,kt,swift,dart,cr,ex,dew,mach")
+  puts("Languages: c,cpp,zig,rs,d,v,go,cs,scala,h,hv,swt,blood,ocaml,rb,php,fire,koru,nim,ts,fs,hs,kt,swift,dart,ex,dew,mach")
 end
 
 def cxx_tool(cc: String) -> String
@@ -326,10 +322,6 @@ def lang_tool(lang: String, cc: String) -> String
     return "hvc"
   elsif lang == "blood"
     return "blood"
-  elsif lang == "aln"
-    return "alien"
-  elsif lang == "metl"
-    return "metal"
   elsif lang == "swt"
     return "sweat"
   elsif lang == "ocaml"
@@ -344,8 +336,6 @@ def lang_tool(lang: String, cc: String) -> String
     return "koruc"
   elsif lang == "nim"
     return "nim"
-  elsif lang == "lua"
-    return "lua"
   elsif lang == "ts"
     return "node"
   elsif lang == "fs"
@@ -358,8 +348,6 @@ def lang_tool(lang: String, cc: String) -> String
     return "swiftc"
   elsif lang == "dart"
     return "dart"
-  elsif lang == "cr"
-    return "crystal"
   elsif lang == "ex"
     return "elixir"
   elsif lang == "dew"
@@ -408,10 +396,6 @@ def lang_label(lang: String, cc: String) -> String
     return "HV (hvc)"
   elsif lang == "blood"
     return "Blood (blood)"
-  elsif lang == "aln"
-    return "Alien (alien)"
-  elsif lang == "metl"
-    return "Metal (metal)"
   elsif lang == "swt"
     return "Sweat (sweat)"
   elsif lang == "ocaml"
@@ -426,8 +410,6 @@ def lang_label(lang: String, cc: String) -> String
     return "Koru (koruc)"
   elsif lang == "nim"
     return "Nim (nim)"
-  elsif lang == "lua"
-    return "Lua (lua)"
   elsif lang == "ts"
     return "TypeScript (node)"
   elsif lang == "fs"
@@ -440,8 +422,6 @@ def lang_label(lang: String, cc: String) -> String
     return "Swift (swiftc)"
   elsif lang == "dart"
     return "Dart (dart)"
-  elsif lang == "cr"
-    return "Crystal (crystal)"
   elsif lang == "ex"
     return "Elixir (elixir)"
   elsif lang == "dew"
@@ -468,12 +448,7 @@ def detect_version(prog: String, arg1: String) -> String
   end
   lines = str.split(txt, '\n')
   if lines.len > 0 and lines[0].len > 0
-    first = str.trim(lines[0])
-    pos_opt = str.index_of(first, "Alien -- ")
-    if pos_opt != nil
-      return first.slice(pos_opt, first.len).to_string
-    end
-    return first
+    return str.trim(lines[0])
   end
   "unavailable"
 end
@@ -950,7 +925,7 @@ def compile_bench_lang_timed(lang: String, cc: String, src: String, out_bin: Str
 
   if lang == "c"
     argv.push("-O3")
-    argv.push("-std=c11")
+    argv.push("-std=c23")
     argv.push("-pthread")
     argv.push(src)
     argv.push("-lm")
@@ -958,7 +933,7 @@ def compile_bench_lang_timed(lang: String, cc: String, src: String, out_bin: Str
     argv.push(out_bin)
   elsif lang == "cpp"
     argv.push("-O3")
-    argv.push("-std=c++20")
+    argv.push("-std=c++26")
     argv.push("-pthread")
     argv.push(src)
     argv.push("-lm")
@@ -1082,22 +1057,6 @@ def compile_bench_lang_timed(lang: String, cc: String, src: String, out_bin: Str
     prog = "sh"
     argv.push("-c")
     argv.push("umask 077 && mkdir -p '#{db_dir}' && chmod -R go-rwx '#{stage_dir}' && cd '#{stage_dir}' && blood build --db '#{db_dir}' bench.main --release --opt 3 -o '#{out_bin}'")
-  elsif lang == "aln"
-    argv.push("--file")
-    argv.push(src)
-    argv.push("-O2")
-    argv.push("--out-elf")
-    argv.push(out_bin)
-  elsif lang == "metl"
-    argv.push("build")
-    argv.push(src)
-    argv.push("--io")
-    if str.contains(src, "_mt_")
-      argv.push("--workers")
-    end
-    argv.push("--opt")
-    argv.push("-o")
-    argv.push(out_bin)
   elsif lang == "swt"
     argv.push("build")
     argv.push(src)
@@ -1133,17 +1092,6 @@ def compile_bench_lang_timed(lang: String, cc: String, src: String, out_bin: Str
     argv.push("--nimcache:#{cache_dir}")
     argv.push("-o:#{out_bin}")
     argv.push(src)
-  elsif lang == "lua"
-    content_opt = fs.read_file(src)
-    if content_opt == nil
-      process.eputs("  [lua] cannot read #{src}")
-      return false
-    end
-    staged_lua = "#{out_bin}.lua"
-    _ = fs.write_file(staged_lua, content_opt)
-    prog = "luac"
-    argv.push("-p")
-    argv.push(staged_lua)
   elsif lang == "ts"
     content_opt = fs.read_file(src)
     if content_opt == nil
@@ -1208,13 +1156,6 @@ def compile_bench_lang_timed(lang: String, cc: String, src: String, out_bin: Str
   elsif lang == "dart"
     argv.push("compile")
     argv.push("exe")
-    argv.push(src)
-    argv.push("-o")
-    argv.push(out_bin)
-  elsif lang == "cr"
-    argv.push("build")
-    argv.push("--release")
-    argv.push("--no-debug")
     argv.push(src)
     argv.push("-o")
     argv.push(out_bin)
@@ -1322,9 +1263,6 @@ def exec_bench_lang(lang: String, out_bin: String, sc: ScalaInfo, rb_yjit: Bool)
   if lang == "cs" or lang == "fs"
     prog = "dotnet"
     argv.push("#{out_bin}.dll")
-  elsif lang == "lua"
-    prog = "lua"
-    argv.push("#{out_bin}.lua")
   elsif lang == "ts"
     prog = "node"
     argv.push("#{out_bin}.ts")
@@ -1338,8 +1276,6 @@ def exec_bench_lang(lang: String, out_bin: String, sc: ScalaInfo, rb_yjit: Bool)
     prog = "java"
     argv.push("-jar")
     argv.push("#{out_bin}.jar")
-  elsif lang == "cr"
-    _ = env.set("CRYSTAL_WORKERS", "16")
   elsif lang == "ex"
     prog = "elixir"
     argv.push("-pa")
@@ -1413,7 +1349,7 @@ def exec_bench_lang(lang: String, out_bin: String, sc: ScalaInfo, rb_yjit: Bool)
 end
 
 def is_steady_lang(lang: String) -> Bool
-  lang == "c" or lang == "h" or lang == "hv" or lang == "aln"
+  lang == "c" or lang == "h" or lang == "hv"
 end
 
 def replace_once(text: String, needle: String, repl: String) -> String?
@@ -1599,40 +1535,6 @@ def steady_hv_driver_src() -> String
   str.join(ls, "\n") + "\n"
 end
 
-def steady_aln_driver_src() -> String
-  ls = Array[String].new()
-  ls.push("")
-  ls.push("")
-  ls.push("(def- hbench-steady-warmup ((i i64) (n i64)) -> i64 !io")
-  ls.push("  (if (fx>= i n)")
-  ls.push("    0")
-  ls.push("    (let ((rc (hbench-steady-entry)))")
-  ls.push("      (if (fx= rc 0)")
-  ls.push("        (hbench-steady-warmup (fx+ i 1) n)")
-  ls.push("        rc))))")
-  ls.push("")
-  ls.push("(def- hbench-steady-runs ((i i64) (n i64)) -> i64 !io")
-  ls.push("  (if (fx>= i n)")
-  ls.push("    0")
-  ls.push("    (let* ((t0 (sys-time-ns))")
-  ls.push("           (rc (hbench-steady-entry))")
-  ls.push("           (t1 (sys-time-ns)))")
-  ls.push("      (if (fx= rc 0)")
-  ls.push("        (let ((_ (print (cat \"STEADY_NS=\" (str (fx- t1 t0))))))")
-  ls.push("          (hbench-steady-runs (fx+ i 1) n))")
-  ls.push("        rc))))")
-  ls.push("")
-  ls.push("(def xa-cli-main () -> i64 !io")
-  ls.push("  (let* ((args (sys-argv))")
-  ls.push("         (warmup (if (fx> (len args) 1) (int (at args 1)) 1))")
-  ls.push("         (runs (if (fx> (len args) 2) (int (at args 2)) 5))")
-  ls.push("         (wrc (hbench-steady-warmup 0 warmup)))")
-  ls.push("    (if (fx= wrc 0)")
-  ls.push("      (hbench-steady-runs 0 runs)")
-  ls.push("      wrc)))")
-  str.join(ls, "\n") + "\n"
-end
-
 def run_compile_cmd(lang: String, prog: String, argv: Array[String]) -> Bool
   out = process.ProcessOutput.zero()
   match process.capture(prog, argv)
@@ -1662,7 +1564,7 @@ def compile_steady_lang(lang: String, cc: String, bname: String, src: String, bu
     unit_obj = path.join(build_dir, "#{bname}_c_steady_unit.o")
     argv1 = Array[String].new()
     argv1.push("-O3")
-    argv1.push("-std=c11")
+    argv1.push("-std=c23")
     argv1.push("-pthread")
     argv1.push("-Dmain=hbench_steady_entry")
     argv1.push("-c")
@@ -1674,7 +1576,7 @@ def compile_steady_lang(lang: String, cc: String, bname: String, src: String, bu
     end
     argv2 = Array[String].new()
     argv2.push("-O3")
-    argv2.push("-std=c11")
+    argv2.push("-std=c23")
     argv2.push("-pthread")
     argv2.push(unit_obj)
     argv2.push(drv_path)
@@ -1715,7 +1617,7 @@ def compile_steady_lang(lang: String, cc: String, bname: String, src: String, bu
     end
     argv2 = Array[String].new()
     argv2.push("-O3")
-    argv2.push("-std=c11")
+    argv2.push("-std=c23")
     argv2.push("-pthread")
     argv2.push(unit_obj)
     argv2.push(drv_path)
@@ -1747,26 +1649,6 @@ def compile_steady_lang(lang: String, cc: String, bname: String, src: String, bu
     argv.push("-o")
     argv.push(out_bin)
     return run_compile_cmd("hv", "hvc", argv)
-  elsif lang == "aln"
-    raw_opt = fs.read_file(src)
-    if raw_opt == nil
-      process.eputs("  [aln] cannot read #{src}")
-      return false
-    end
-    wrapped_opt = replace_once(raw_opt, "(def xa-cli-main () -> i64 !io", "(def- hbench-steady-entry () -> i64 !io")
-    if wrapped_opt == nil
-      process.eputs("  [aln] cannot locate '(def xa-cli-main () -> i64 !io' in #{src}")
-      return false
-    end
-    wrapped_src = path.join(build_dir, "#{bname}_aln_steady.aln")
-    _ = fs.write_file(wrapped_src, wrapped_opt + steady_aln_driver_src())
-    argv = Array[String].new()
-    argv.push("--file")
-    argv.push(wrapped_src)
-    argv.push("-O2")
-    argv.push("--out-elf")
-    argv.push(out_bin)
-    return run_compile_cmd("aln", "alien", argv)
   end
   process.eputs("  [#{lang}] steady mode not supported")
   false
@@ -2127,7 +2009,7 @@ def run_benchmarks(opts: RunOptions) -> I32
       return 2
     end
     if opts.steady and !is_steady_lang(lang)
-      process.eputs("error: --steady is currently supported for: c, h, hv, aln (got '#{lang}')")
+      process.eputs("error: --steady is currently supported for: c, h, hv (got '#{lang}')")
       return 2
     end
     if !opts.no_rebuild and process.look_path(tool) == nil
@@ -2222,12 +2104,10 @@ def run_benchmarks(opts: RunOptions) -> I32
       ver_arg = "version"
     elsif lang == "scala" or lang == "ocaml" or lang == "kt"
       ver_arg = "-version"
-    elsif lang == "lua" or lang == "ts"
+    elsif lang == "ts"
       ver_arg = "-v"
-    elsif lang == "aln"
-      ver_arg = "--help"
     end
-    ver = "metal x86_64 (no --version flag)"
+    ver = ""
     if lang == "rb" and rb_yjit
       ver = detect_version(tool, ver_arg)
       match process.capture(tool, ["--yjit", "--version"])
@@ -2245,7 +2125,7 @@ def run_benchmarks(opts: RunOptions) -> I32
       when .err(_)
         ver = "unavailable"
       end
-    elsif lang != "metl"
+    else
       ver = detect_version(tool, ver_arg)
     end
     compiler_vers.push(ver)
@@ -2771,7 +2651,7 @@ def parse_langs_csv(raw: String) -> Array[String]
 end
 
 def prompt_run_settings(reader: io.BufReader, opts: RunOptions) -> Bool
-  l_opt = read_prompt(reader, "Languages [c,cpp,zig,rs,d,v,go,cs,scala,h,hv,aln,metl,swt,blood,ocaml,rb,php,fire]: ")
+  l_opt = read_prompt(reader, "Languages [c,cpp,zig,rs,d,v,go,cs,scala,h,hv,swt,blood,ocaml,rb,php,fire,koru,nim,ts,fs,hs,kt,swift,dart,ex,dew,mach]: ")
   if l_opt == nil
     return false
   end

@@ -91,6 +91,7 @@ hlbench gui --theme dark
 - Default timings measure full process wall-clock duration in interleaved order (`--interleave`; pass `--grouped` for consecutive sampling), so managed and scripting runtimes include startup and JIT warmup on each invocation. `--steady` measures repeated in-process entry-point calls separately and is never mixed into cold-process rankings.
 - Official rankings on **[langbench.org](https://langbench.org)** run on a single dedicated Linux (`x86_64`) reference host across 3 independent interleaved passes, anchored to `C (gcc -O3)` at `1.000x` (`Score 100.0`). See [METHODOLOGY.md](METHODOLOGY.md) for full details, memory-model differences, and per-toolchain caveats.
 - **Active maintenance policy:** Every benchmarked language must run an up-to-date stable toolchain and remain under active development. Languages that are discontinued or have not received upstream updates in **3 months** are automatically removed from the benchmarks.
+- **Release source:** Languages are pulled from their `main` branch or latest public release updates when preparing a new benchmark run.
 - **Disclaimer:** Synthetic microbenchmarks are not indicative of real-world application performance. Real-world software performance varies significantly by architecture, I/O, libraries, hardware, and toolchain version.
 
 ## Contributing

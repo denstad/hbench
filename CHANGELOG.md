@@ -4,6 +4,9 @@ All notable changes and recorded benchmark samples for `hbench` are documented i
 
 ## [Unreleased]
 
+### Changed
+- **Suite maintenance & docs:** Updated active runner, Levenshtein GUI, test suite, and live site dataset (`28` languages, `560` source files) while keeping historical `results/archive/` snapshots and assets intact. Updated [METHODOLOGY.md](METHODOLOGY.md) sample counts and noted in [README.md](README.md) that languages are pulled from their `main` branch or latest public release updates. Updated site UI assets.
+
 ### Added
 - **Upstream GitHub buttons for every language (`langbench.org`):** Added verified upstream GitHub repository URLs (`repo`) for all 32 languages in `scripts/build_site_data.py`, a primary `{Language} on GitHub` button on every `/languages/<id>/` page, and compact GitHub icon links beside each language across `/`, `/memory/`, and `/conciseness/`.
 - **Build Archive tab & downloads (`langbench.org/archive/`, `GET /api/archive`, `results/archive/`, `site/public/archive/`):** Added an immutable archive of published `langbench.org` benchmark builds (`v0.6.2` / Build `12-30-26`, `v0.6.1` / Build `12-29-26`, and `v0.6.0` launch / Build `12-29-26`) generated deterministically by `scripts/build_site_data.py` with downloadable `data.json`, `3pass.json`, `memory.json`, `conciseness.json`, spreadsheet `summary.csv`, `SHA256SUMS.txt`, and gzipped `langbench-<version>.tar.gz` bundles, plus copyable SHA-256 checksums, a client-side two-build comparison table, and links to earlier pre-website CLI releases (`v0.5.0`–`v0.2.1`).

@@ -227,52 +227,44 @@ def lang_short_code(idx: I32) -> String
   elsif idx == 7
     return "H"
   elsif idx == 8
-    return "Aln"
-  elsif idx == 9
-    return "Mtl"
-  elsif idx == 10
     return "Swt"
-  elsif idx == 11
+  elsif idx == 9
     return "HV"
-  elsif idx == 12
+  elsif idx == 10
     return "Bld"
-  elsif idx == 13
+  elsif idx == 11
     return "C++"
-  elsif idx == 14
+  elsif idx == 12
     return "Scl"
-  elsif idx == 15
+  elsif idx == 13
     return "ML"
-  elsif idx == 16
+  elsif idx == 14
     return "Rb"
-  elsif idx == 17
+  elsif idx == 15
     return "PHP"
-  elsif idx == 18
+  elsif idx == 16
     return "Fire"
-  elsif idx == 19
+  elsif idx == 17
     return "Koru"
-  elsif idx == 20
+  elsif idx == 18
     return "Nim"
-  elsif idx == 21
-    return "Lua"
-  elsif idx == 22
+  elsif idx == 19
     return "TS"
-  elsif idx == 23
+  elsif idx == 20
     return "F#"
-  elsif idx == 24
+  elsif idx == 21
     return "HS"
-  elsif idx == 25
+  elsif idx == 22
     return "Kt"
-  elsif idx == 26
+  elsif idx == 23
     return "Swf"
-  elsif idx == 27
+  elsif idx == 24
     return "Drt"
-  elsif idx == 28
-    return "Cr"
-  elsif idx == 29
+  elsif idx == 25
     return "Ex"
-  elsif idx == 30
+  elsif idx == 26
     return "Dew"
-  elsif idx == 31
+  elsif idx == 27
     return "Mch"
   end
   "?"

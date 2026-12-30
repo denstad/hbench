@@ -327,34 +327,9 @@ class TestHbenchHarness(unittest.TestCase):
             self.assertIn("02_nbody", (h_out / "hbench_heatmap.svg").read_text(encoding="utf-8"))
             self.assertTrue((h_out / "index.html").is_file())
 
-    def test_run_py_check_only_with_alien(self) -> None:
-        if not shutil.which("alien"):
-            self.skipTest("requires alien compiler in PATH")
-        proc = subprocess.run(
-            [
-                sys.executable,
-                str(SCRIPTS_DIR / "run.py"),
-                "--langs",
-                "c,h,aln",
-                "--only",
-                "01_sieve",
-                "--only",
-                "17_mt_matmul",
-                "--check-only",
-            ],
-            cwd=ROOT,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            text=True,
-            check=False,
-        )
-        self.assertEqual(proc.returncode, 0, proc.stdout + "\n" + proc.stderr)
-        self.assertIn("parity   : OK (RESULT=5761455:17422162)", proc.stdout)
-        self.assertIn("parity   : OK (RESULT=2000000:148533203)", proc.stdout)
-
-    def test_run_py_steady_mode_c_h_alien(self) -> None:
-        if not shutil.which("alien"):
-            self.skipTest("requires alien compiler in PATH")
+    def test_run_py_steady_mode_c_h(self) -> None:
+        if not shutil.which("gcc") or not shutil.which("hlc"):
+            self.skipTest("requires gcc and hlc in PATH")
         with tempfile.TemporaryDirectory(prefix="hbench_test_steady_") as td:
             out_json = Path(td) / "steady.json"
             proc = subprocess.run(
@@ -363,7 +338,7 @@ class TestHbenchHarness(unittest.TestCase):
                     str(SCRIPTS_DIR / "run.py"),
                     "--steady",
                     "--langs",
-                    "c,h,aln",
+                    "c,h",
                     "--only",
                     "01_sieve",
                     "--only",
@@ -387,12 +362,11 @@ class TestHbenchHarness(unittest.TestCase):
             self.assertIn("parity   : OK (RESULT=5761455:17422162)", proc.stdout)
             self.assertIn("parity   : OK (RESULT=2000000:148533203)", proc.stdout)
             self.assertTrue(out_json.is_file())
-            import json
 
             data = json.loads(out_json.read_text(encoding="utf-8"))
             self.assertEqual(data["mode"], "steady")
             for bname in ("01_sieve", "17_mt_matmul"):
-                for lang in ("c", "h", "aln"):
+                for lang in ("c", "h"):
                     samples = data["benchmarks"][bname]["timings_ms"][lang]["samples"]
                     self.assertEqual(len(samples), 2)
                     self.assertTrue(all(s > 0.0 for s in samples))
@@ -406,7 +380,7 @@ class TestHbenchHarness(unittest.TestCase):
                     "17",
                     "--steady",
                     "--langs",
-                    "c,h,aln",
+                    "c,h",
                     "--warmup",
                     "1",
                     "--runs",

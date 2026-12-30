@@ -35,8 +35,6 @@ COMMENT_STYLE: dict[str, dict] = {
     "scala": {"line": ["//"], "block": [("/*", "*/")], "nested": True},
     "h":     {"line": ["#"],  "block": [], "nested": False},
     "hv":    {"line": ["#"],  "block": [], "nested": False},
-    "aln":   {"line": [";"],  "block": [], "nested": False},
-    "metl":  {"line": ["#"],  "block": [], "nested": False},
     "swt":   {"line": ["//"], "block": [("/*", "*/")], "nested": True},
     "blood": {"line": ["//"], "block": [("/*", "*/")], "nested": True},
     "ocaml": {"line": [],     "block": [("(*", "*)")], "nested": True},
@@ -45,14 +43,12 @@ COMMENT_STYLE: dict[str, dict] = {
     "fire":  {"line": ["--"], "block": [], "nested": False},
     "koru":  {"line": ["//"], "block": [], "nested": False},
     "nim":   {"line": ["#"],  "block": [("#[", "]#")], "nested": True},
-    "lua":   {"line": ["--"], "block": [("--[[", "]]")], "nested": False},
     "ts":    {"line": ["//"], "block": [("/*", "*/")], "nested": False},
     "fs":    {"line": ["//"], "block": [("(*", "*)")], "nested": True},
     "hs":    {"line": ["--"], "block": [("{-", "-}")], "nested": True},
     "kt":    {"line": ["//"], "block": [("/*", "*/")], "nested": True},
     "swift": {"line": ["//"], "block": [("/*", "*/")], "nested": True},
     "dart":  {"line": ["//"], "block": [("/*", "*/")], "nested": False},
-    "cr":    {"line": ["#"],  "block": [], "nested": False},
     "ex":    {"line": ["#"],  "block": [], "nested": False},
     "dew":   {"line": ["//"], "block": [("/*", "*/")], "nested": False},
     "mach":  {"line": ["#"],  "block": [], "nested": False},
@@ -60,8 +56,8 @@ COMMENT_STYLE: dict[str, dict] = {
 
 DEFAULT_ORDER = [
     "c", "cpp", "zig", "rs", "d", "v", "go", "cs", "scala",
-    "h", "hv", "aln", "metl", "swt", "blood", "ocaml", "rb", "php", "fire", "koru",
-    "nim", "lua", "ts", "fs", "hs", "kt", "swift", "dart", "cr", "ex",
+    "h", "hv", "swt", "blood", "ocaml", "rb", "php", "fire", "koru",
+    "nim", "ts", "fs", "hs", "kt", "swift", "dart", "ex",
     "dew", "mach",
 ]
 
@@ -92,8 +88,8 @@ def strip_comments(source: str, lang: str) -> str:
 
     # In J, `"` is the rank conjunction, not a string delimiter.
     double_quote_strings = lang != "j"
-    # Languages where single quote starts a char/string literal (not OCaml/Rust/Haskell/F# type/lifetime or Alien quote)
-    single_quote_strings = lang not in ("ocaml", "rs", "aln", "hs", "fs")
+    # Languages where single quote starts a char/string literal (not OCaml/Rust/Haskell/F# type/lifetime)
+    single_quote_strings = lang not in ("ocaml", "rs", "hs", "fs")
     # Languages with backtick raw/template strings
     backtick_strings = lang in ("go", "d", "v", "ts")
 

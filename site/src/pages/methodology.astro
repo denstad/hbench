@@ -73,7 +73,7 @@ const { languages, workloads, run, caveats, steady, memory, site } = data;
       </div>
 
       <ul class="caveats-list" style="margin-block-start:18px">
-        <li><strong>C as the fixed control:</strong> C (<code>gcc -O3 -std=c11 -pthread -lm</code>) is anchored at <code>1.000x</code> (Score <code>100.0</code>) on every workload and every pass. Because geometric mean of normalized ratios is scale-invariant, switching the baseline language multiplies every ratio by a constant and never changes relative order.</li>
+        <li><strong>C as the fixed control:</strong> C (<code>gcc -O3 -std=c23 -pthread -lm</code>) is anchored at <code>1.000x</code> (Score <code>100.0</code>) on every workload and every pass. Because geometric mean of normalized ratios is scale-invariant, switching the baseline language multiplies every ratio by a constant and never changes relative order.</li>
         <li><strong>Strict equal weight (All 20):</strong> Each of the 20 workloads contributes an exact 5% share, regardless of whether a benchmark runs in 10 ms or 800 ms. Long workloads cannot drown out short workloads.</li>
         <li><strong>Strict equal coverage:</strong> A language only gets ranked if it completes <code>20/20</code> workloads with exact <code>RESULT=</code> checksum parity against <code>benchmarks/expected.json</code>. Partial ports stay unranked so they cannot skew shared averages.</li>
         <li><strong>Active development &amp; up-to-date toolchains:</strong> Every language runs its current stable release and must remain actively maintained. Languages that stop receiving updates or go <strong>3 months</strong> without upstream updates are automatically removed from the benchmarks.</li>

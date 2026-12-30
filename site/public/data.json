@@ -12,26 +12,26 @@
     "cold_warmup_per_pass": 1,
     "cold_runs_per_pass": 3,
     "cold_samples_per_cell": 9,
-    "total_cold_samples": 5760,
+    "total_cold_samples": 5040,
     "steady_warmup_per_pass": 2,
     "steady_runs_per_pass": 5,
     "steady_samples_per_cell": 15,
-    "total_steady_samples": 1200,
+    "total_steady_samples": 900,
     "control_lang": "c",
     "control_label": "C (gcc -O3)",
     "cpu": "AMD Ryzen 9 7950X 16-Core Processor",
     "os": "linux x86_64",
-    "parity": "20/20 exact RESULT= parity across all 32 languages",
+    "parity": "20/20 exact RESULT= parity across all 28 languages",
     "disclaimer": "Synthetic microbenchmarks are not indicative of real-world application performance. Results reflect one Linux x86_64 machine (AMD Ryzen 9 7950X) and one toolchain snapshot; real applications vary by architecture, I/O, libraries, hardware, OS, and compiler flags."
   },
   "caveats": [
     "Cold runs measure full process lifetime, including startup, runtime init, and JIT warmup.",
-    "C (gcc -O3 -std=c11 -pthread -lm) is fixed as the 1.000x (Score 100.0) control in every pass and every workload.",
+    "C (gcc -O3 -std=c23 -pthread -lm) is fixed as the 1.000x (Score 100.0) control in every pass and every workload.",
     "Only languages with 20/20 verified RESULT= output parity receive a rank.",
-    "08_binary_trees and 20_mt_binary_trees use different memory strategies across languages: manual/RAII (C, C++, Zig, H --no-gc, Koru, Dewdrop, Mach), Box ownership (Rust, Blood, Sweat), ARC/ORC (Swift, Nim), static arenas (Metal), flat index arenas (Fire), and GC/managed runtimes (HV, Alien, D, V, Go, Crystal, Haskell, Dart, OCaml, Kotlin, C#, F#, Scala, TypeScript, PHP, Elixir, Lua, Ruby). Use the Compute 18 view to exclude them.",
-    "Default release flags differ in ISA and safety defaults: Alien emits AVX2/FMA3 on x86_64; Rust, Go, C#, F#, Kotlin, Swift, Blood, Alien, and Sweat keep bounds checks on while C, C++, H (--no-gc), and D (-boundscheck=off) use unchecked compute indexing.",
+    "08_binary_trees and 20_mt_binary_trees use different memory strategies across languages: manual/RAII (C, C++, Zig, H --no-gc, Koru, Dewdrop, Mach), Box ownership (Rust, Blood, Sweat), ARC/ORC (Swift, Nim), flat index arenas (Fire), and GC/managed runtimes (HV, D, V, Go, Haskell, Dart, OCaml, Kotlin, C#, F#, Scala, TypeScript, PHP, Elixir, Ruby). Use the Compute 18 view to exclude them.",
+    "Default release flags differ in ISA and safety defaults: Rust, Go, C#, F#, Kotlin, Swift, Blood, and Sweat keep bounds checks on while C, C++, H (--no-gc), and D (-boundscheck=off) use unchecked compute indexing.",
     "HV runs inside its Dual-Plane Broker/Target seccomp-bpf + Landlock sandbox on every timed run.",
-    "Reported binary sizes for C# (.dll), F# (.dll), Kotlin (.jar), Scala (.jar), Elixir (.beam), TypeScript (.ts), PHP (.php), Lua (.lua), and Ruby (.rb) exclude the shared runtime/VM.",
+    "Reported binary sizes for C# (.dll), F# (.dll), Kotlin (.jar), Scala (.jar), Elixir (.beam), TypeScript (.ts), PHP (.php), and Ruby (.rb) exclude the shared runtime/VM.",
     "Small gaps (~1-2%) fall within run-to-run noise; inspect the 3-pass [min-max] spread before treating close ranks as distinct."
   ],
   "languages": [
@@ -145,7 +145,7 @@
       "ext": "c",
       "color": "#94a3b8",
       "tier": "Native AOT",
-      "flags": "gcc -O3 -std=c11 -pthread -lm",
+      "flags": "gcc -O3 -std=c23 -pthread -lm",
       "version": "gcc (Debian 14.2.0-19) 14.2.0",
       "memory": "Manual (malloc/free)",
       "note": "Control baseline (1.000x / 100.0). Baseline x86_64 without -march=native.",
@@ -159,7 +159,7 @@
       "compute18_vs_c": 1.0,
       "st_vs_c": 1.0,
       "mt_vs_c": 1.0,
-      "fastest_in_row": 2,
+      "fastest_in_row": 4,
       "median_compile_ms": 59.7,
       "median_size_kib": 15.9,
       "coverage": 20,
@@ -197,10 +197,10 @@
       "ext": "cpp",
       "color": "#3b82f6",
       "tier": "Native AOT",
-      "flags": "g++ -O3 -std=c++20 -pthread -lm",
+      "flags": "g++ -O3 -std=c++26 -pthread -lm",
       "version": "g++ (Debian 14.2.0-19) 14.2.0",
       "memory": "Manual / RAII",
-      "note": "C++20 with std::thread for parallel workloads.",
+      "note": "C++26 with std::thread for parallel workloads.",
       "repo": "https://github.com/gcc-mirror/gcc",
       "is_control": false,
       "geomean_vs_c": 1.043,
@@ -296,32 +296,6 @@
       "rank_vs_c": 10
     },
     {
-      "id": "cr",
-      "name": "Crystal",
-      "ext": "cr",
-      "color": "#776791",
-      "tier": "Native AOT",
-      "flags": "crystal build --release --no-debug",
-      "version": "Crystal 1.22.3 [3462c0774] (2026-11-13)",
-      "memory": "Boehm GC",
-      "note": "Crystal 1.22.3 LLVM AOT release builds with parallel execution contexts for MT.",
-      "repo": "https://github.com/crystal-lang/crystal",
-      "is_control": false,
-      "geomean_vs_c": 1.1728,
-      "score_c100": 85.3,
-      "pass_min_vs_c": 1.167,
-      "pass_max_vs_c": 1.1781,
-      "balanced_st_mt_vs_c": 1.3005,
-      "compute18_vs_c": 1.0661,
-      "st_vs_c": 1.0576,
-      "mt_vs_c": 1.5991,
-      "fastest_in_row": 0,
-      "median_compile_ms": 5080.2,
-      "median_size_kib": 681.7,
-      "coverage": 20,
-      "rank_vs_c": 11
-    },
-    {
       "id": "nim",
       "name": "Nim",
       "ext": "nim",
@@ -345,7 +319,7 @@
       "median_compile_ms": 817.5,
       "median_size_kib": 76.5,
       "coverage": 20,
-      "rank_vs_c": 12
+      "rank_vs_c": 11
     },
     {
       "id": "v",
@@ -371,7 +345,7 @@
       "median_compile_ms": 197.3,
       "median_size_kib": 792.8,
       "coverage": 20,
-      "rank_vs_c": 13
+      "rank_vs_c": 12
     },
     {
       "id": "d",
@@ -393,37 +367,11 @@
       "compute18_vs_c": 1.0294,
       "st_vs_c": 1.0421,
       "mt_vs_c": 2.5795,
-      "fastest_in_row": 1,
+      "fastest_in_row": 2,
       "median_compile_ms": 102.1,
       "median_size_kib": 627.9,
       "coverage": 20,
-      "rank_vs_c": 14
-    },
-    {
-      "id": "aln",
-      "name": "Alien",
-      "ext": "aln",
-      "color": "#6bd980",
-      "tier": "Native AOT",
-      "flags": "alien --file bench.aln -O2 --out-elf",
-      "version": "Alien -- Agent Language: Immutable, Effect-safe, Native",
-      "memory": "GC / Managed",
-      "note": "Zero-libc ELF64; emits AVX2/FMA3 by default on x86_64.",
-      "repo": "https://github.com/alienlang/alien",
-      "is_control": false,
-      "geomean_vs_c": 1.3323,
-      "score_c100": 75.1,
-      "pass_min_vs_c": 1.3138,
-      "pass_max_vs_c": 1.3431,
-      "balanced_st_mt_vs_c": 1.2501,
-      "compute18_vs_c": 1.5803,
-      "st_vs_c": 1.4198,
-      "mt_vs_c": 1.1007,
-      "fastest_in_row": 5,
-      "median_compile_ms": 53.6,
-      "median_size_kib": 90.2,
-      "coverage": 20,
-      "rank_vs_c": 15
+      "rank_vs_c": 13
     },
     {
       "id": "go",
@@ -449,7 +397,7 @@
       "median_compile_ms": 79.6,
       "median_size_kib": 2310.6,
       "coverage": 20,
-      "rank_vs_c": 16
+      "rank_vs_c": 14
     },
     {
       "id": "dew",
@@ -471,11 +419,11 @@
       "compute18_vs_c": 1.7783,
       "st_vs_c": 1.8182,
       "mt_vs_c": 1.1537,
-      "fastest_in_row": 0,
+      "fastest_in_row": 2,
       "median_compile_ms": 13.9,
       "median_size_kib": 166.6,
       "coverage": 20,
-      "rank_vs_c": 17
+      "rank_vs_c": 15
     },
     {
       "id": "hs",
@@ -501,7 +449,7 @@
       "median_compile_ms": 525.6,
       "median_size_kib": 1380.5,
       "coverage": 20,
-      "rank_vs_c": 18
+      "rank_vs_c": 16
     },
     {
       "id": "dart",
@@ -527,7 +475,7 @@
       "median_compile_ms": 611.1,
       "median_size_kib": 6411.7,
       "coverage": 20,
-      "rank_vs_c": 19
+      "rank_vs_c": 17
     },
     {
       "id": "ocaml",
@@ -553,7 +501,7 @@
       "median_compile_ms": 84.3,
       "median_size_kib": 1241.3,
       "coverage": 20,
-      "rank_vs_c": 20
+      "rank_vs_c": 18
     },
     {
       "id": "kt",
@@ -579,7 +527,7 @@
       "median_compile_ms": 2266.5,
       "median_size_kib": 5806.2,
       "coverage": 20,
-      "rank_vs_c": 21
+      "rank_vs_c": 19
     },
     {
       "id": "cs",
@@ -605,7 +553,7 @@
       "median_compile_ms": 354.2,
       "median_size_kib": 5.5,
       "coverage": 20,
-      "rank_vs_c": 22
+      "rank_vs_c": 20
     },
     {
       "id": "fs",
@@ -631,7 +579,7 @@
       "median_compile_ms": 634.3,
       "median_size_kib": 8.5,
       "coverage": 20,
-      "rank_vs_c": 23
+      "rank_vs_c": 21
     },
     {
       "id": "scala",
@@ -657,7 +605,7 @@
       "median_compile_ms": 1149.2,
       "median_size_kib": 7.5,
       "coverage": 20,
-      "rank_vs_c": 24
+      "rank_vs_c": 22
     },
     {
       "id": "swt",
@@ -683,7 +631,7 @@
       "median_compile_ms": 6.1,
       "median_size_kib": 16.1,
       "coverage": 20,
-      "rank_vs_c": 25
+      "rank_vs_c": 23
     },
     {
       "id": "fire",
@@ -709,7 +657,7 @@
       "median_compile_ms": 101.3,
       "median_size_kib": 40.2,
       "coverage": 20,
-      "rank_vs_c": 26
+      "rank_vs_c": 24
     },
     {
       "id": "ts",
@@ -735,33 +683,7 @@
       "median_compile_ms": 34.2,
       "median_size_kib": 4.0,
       "coverage": 20,
-      "rank_vs_c": 27
-    },
-    {
-      "id": "metl",
-      "name": "Metal",
-      "ext": "metl",
-      "color": "#33d19e",
-      "tier": "Native AOT",
-      "flags": "metal build --io [--workers] --opt",
-      "version": "metal x86_64 (no --version flag)",
-      "memory": "Static arena (08/20)",
-      "note": "Uses static arenas/free-lists without heap malloc on binary trees.",
-      "repo": "https://github.com/ParkerrDev/metal-lang",
-      "is_control": false,
-      "geomean_vs_c": 3.6433,
-      "score_c100": 27.4,
-      "pass_min_vs_c": 3.6027,
-      "pass_max_vs_c": 3.6804,
-      "balanced_st_mt_vs_c": 3.8269,
-      "compute18_vs_c": 4.4526,
-      "st_vs_c": 3.4685,
-      "mt_vs_c": 4.2223,
-      "fastest_in_row": 0,
-      "median_compile_ms": 1.4,
-      "median_size_kib": 6.5,
-      "coverage": 20,
-      "rank_vs_c": 28
+      "rank_vs_c": 25
     },
     {
       "id": "php",
@@ -787,7 +709,7 @@
       "median_compile_ms": 43.0,
       "median_size_kib": 3.8,
       "coverage": 20,
-      "rank_vs_c": 29
+      "rank_vs_c": 26
     },
     {
       "id": "ex",
@@ -813,33 +735,7 @@
       "median_compile_ms": 269.3,
       "median_size_kib": 9.4,
       "coverage": 20,
-      "rank_vs_c": 30
-    },
-    {
-      "id": "lua",
-      "name": "Lua",
-      "ext": "lua",
-      "color": "#2c5aa0",
-      "tier": "Scripting",
-      "flags": "lua (5.5.1)",
-      "version": "Lua 5.5.1  Copyright (C) 1994-2026 Lua.org, PUC-Rio",
-      "memory": "Incremental/generational GC",
-      "note": "Reference PUC-Rio Lua 5.5.1 interpreter; child lua worker processes via io.popen for MT; size is script only.",
-      "repo": "https://github.com/lua/lua",
-      "is_control": false,
-      "geomean_vs_c": 21.4522,
-      "score_c100": 4.7,
-      "pass_min_vs_c": 21.1046,
-      "pass_max_vs_c": 21.7278,
-      "balanced_st_mt_vs_c": 20.5923,
-      "compute18_vs_c": 24.7974,
-      "st_vs_c": 22.348,
-      "mt_vs_c": 18.9746,
-      "fastest_in_row": 0,
-      "median_compile_ms": 1.1,
-      "median_size_kib": 2.6,
-      "coverage": 20,
-      "rank_vs_c": 31
+      "rank_vs_c": 27
     },
     {
       "id": "rb",
@@ -865,7 +761,7 @@
       "median_compile_ms": 5.0,
       "median_size_kib": 2.6,
       "coverage": 20,
-      "rank_vs_c": 32
+      "rank_vs_c": 28
     }
   ],
   "workloads": [
@@ -885,9 +781,9 @@
       "stress_area": "Tight f64 arithmetic, sqrt, register allocation",
       "threading": "single-threaded",
       "expected_result": "RESULT=-169031665",
-      "fastest_lang_id": "aln",
-      "fastest_lang": "Alien",
-      "fastest_ms": 475.945
+      "fastest_lang_id": "dew",
+      "fastest_lang": "Dewdrop",
+      "fastest_ms": 718.145
     },
     {
       "id": "03_matmul",
@@ -905,9 +801,9 @@
       "stress_area": "Branch-heavy inner f64 loops, bit packing",
       "threading": "single-threaded",
       "expected_result": "RESULT=1594960:14681621457362101993",
-      "fastest_lang_id": "aln",
-      "fastest_lang": "Alien",
-      "fastest_ms": 742.679
+      "fastest_lang_id": "c",
+      "fastest_lang": "C",
+      "fastest_ms": 772.059
     },
     {
       "id": "05_quicksort",
@@ -975,9 +871,9 @@
       "stress_area": "Complex f64 butterfly loops, bit-reversal, sin/cos",
       "threading": "single-threaded",
       "expected_result": "RESULT=3998720:789757",
-      "fastest_lang_id": "aln",
-      "fastest_lang": "Alien",
-      "fastest_ms": 62.236
+      "fastest_lang_id": "d",
+      "fastest_lang": "D",
+      "fastest_ms": 70.862
     },
     {
       "id": "12_raytrace",
@@ -1025,9 +921,9 @@
       "stress_area": "Parallel f64 loops, bit packing, worker scaling",
       "threading": "multi-threaded",
       "expected_result": "RESULT=6380124:1738002543:16431120539883852268",
-      "fastest_lang_id": "aln",
-      "fastest_lang": "Alien",
-      "fastest_ms": 205.615
+      "fastest_lang_id": "c",
+      "fastest_lang": "C",
+      "fastest_ms": 207.819
     },
     {
       "id": "17_mt_matmul",
@@ -1065,9 +961,9 @@
       "stress_area": "Multi-threaded allocator and GC throughput",
       "threading": "multi-threaded",
       "expected_result": "RESULT=262143:29185376:131071",
-      "fastest_lang_id": "aln",
-      "fastest_lang": "Alien",
-      "fastest_ms": 13.488
+      "fastest_lang_id": "dew",
+      "fastest_lang": "Dewdrop",
+      "fastest_ms": 16.96
     }
   ],
   "matrix_ms": {
@@ -1083,8 +979,6 @@
       "scala": 174.423,
       "h": 68.584,
       "hv": 68.22,
-      "aln": 110.061,
-      "metl": 206.833,
       "swt": 139.222,
       "blood": 59.545,
       "ocaml": 191.307,
@@ -1093,14 +987,12 @@
       "fire": 199.461,
       "koru": 62.58,
       "nim": 103.92,
-      "lua": 1500.237,
       "ts": 149.528,
       "fs": 134.821,
       "hs": 99.012,
       "kt": 133.73,
       "swift": 77.52,
       "dart": 137.6,
-      "cr": 69.661,
       "ex": 2779.523,
       "dew": 95.743,
       "mach": 73.527
@@ -1117,8 +1009,6 @@
       "scala": 948.885,
       "h": 754.254,
       "hv": 756.798,
-      "aln": 475.945,
-      "metl": 5782.322,
       "swt": 2333.465,
       "blood": 807.842,
       "ocaml": 872.028,
@@ -1127,14 +1017,12 @@
       "fire": 1631.175,
       "koru": 888.792,
       "nim": 825.64,
-      "lua": 19376.707,
       "ts": 1505.538,
       "fs": 1025.564,
       "hs": 1002.562,
       "kt": 1162.11,
       "swift": 757.899,
       "dart": 809.189,
-      "cr": 920.377,
       "ex": 10018.461,
       "dew": 718.145,
       "mach": 865.693
@@ -1151,8 +1039,6 @@
       "scala": 116.669,
       "h": 18.73,
       "hv": 19.816,
-      "aln": 17.385,
-      "metl": 253.598,
       "swt": 168.273,
       "blood": 15.39,
       "ocaml": 97.791,
@@ -1161,14 +1047,12 @@
       "fire": 335.205,
       "koru": 10.429,
       "nim": 103.185,
-      "lua": 1176.542,
       "ts": 147.303,
       "fs": 63.456,
       "hs": 62.12,
       "kt": 70.821,
       "swift": 21.247,
       "dart": 93.185,
-      "cr": 19.168,
       "ex": 1944.959,
       "dew": 52.649,
       "mach": 15.09
@@ -1185,8 +1069,6 @@
       "scala": 857.213,
       "h": 822.06,
       "hv": 823.347,
-      "aln": 742.679,
-      "metl": 3536.049,
       "swt": 1133.154,
       "blood": 818.383,
       "ocaml": 845.64,
@@ -1195,14 +1077,12 @@
       "fire": 900.526,
       "koru": 774.468,
       "nim": 772.232,
-      "lua": 7909.477,
       "ts": 815.586,
       "fs": 848.126,
       "hs": 1473.251,
       "kt": 806.936,
       "swift": 821.621,
       "dart": 849.874,
-      "cr": 820.857,
       "ex": 7379.612,
       "dew": 847.096,
       "mach": 845.945
@@ -1219,8 +1099,6 @@
       "scala": 185.95,
       "h": 87.262,
       "hv": 88.726,
-      "aln": 152.821,
-      "metl": 116.705,
       "swt": 143.48,
       "blood": 89.568,
       "ocaml": 838.244,
@@ -1229,14 +1107,12 @@
       "fire": 564.847,
       "koru": 87.108,
       "nim": 100.771,
-      "lua": 659.767,
       "ts": 203.194,
       "fs": 125.362,
       "hs": 111.518,
       "kt": 137.025,
       "swift": 88.898,
       "dart": 107.473,
-      "cr": 90.045,
       "ex": 2345.588,
       "dew": 90.195,
       "mach": 88.971
@@ -1253,8 +1129,6 @@
       "scala": 482.464,
       "h": 332.618,
       "hv": 337.529,
-      "aln": 790.436,
-      "metl": 4248.706,
       "swt": 732.617,
       "blood": 308.653,
       "ocaml": 939.339,
@@ -1263,14 +1137,12 @@
       "fire": 856.405,
       "koru": 398.268,
       "nim": 327.519,
-      "lua": 16269.69,
       "ts": 543.442,
       "fs": 567.867,
       "hs": 864.568,
       "kt": 439.221,
       "swift": 337.336,
       "dart": 772.462,
-      "cr": 318.072,
       "ex": 2445.678,
       "dew": 423.435,
       "mach": 319.122
@@ -1287,8 +1159,6 @@
       "scala": 206.623,
       "h": 114.337,
       "hv": 112.953,
-      "aln": 391.61,
-      "metl": 208.433,
       "swt": 229.828,
       "blood": 125.693,
       "ocaml": 180.282,
@@ -1297,14 +1167,12 @@
       "fire": 157.843,
       "koru": 111.574,
       "nim": 124.613,
-      "lua": 1187.935,
       "ts": 558.172,
       "fs": 153.093,
       "hs": 138.667,
       "kt": 156.275,
       "swift": 113.564,
       "dart": 146.516,
-      "cr": 115.18,
       "ex": 3410.415,
       "dew": 248.818,
       "mach": 107.61
@@ -1321,8 +1189,6 @@
       "scala": 123.831,
       "h": 159.792,
       "hv": 83.562,
-      "aln": 44.294,
-      "metl": 94.598,
       "swt": 359.845,
       "blood": 217.725,
       "ocaml": 56.578,
@@ -1331,14 +1197,12 @@
       "fire": 52.689,
       "koru": 116.539,
       "nim": 68.391,
-      "lua": 1086.242,
       "ts": 209.31,
       "fs": 193.878,
       "hs": 43.841,
       "kt": 75.97,
       "swift": 258.218,
       "dart": 88.039,
-      "cr": 110.386,
       "ex": 210.919,
       "dew": 217.387,
       "mach": 107.405
@@ -1355,8 +1219,6 @@
       "scala": 119.515,
       "h": 8.777,
       "hv": 10.281,
-      "aln": 26.013,
-      "metl": 28.354,
       "swt": 34.291,
       "blood": 11.943,
       "ocaml": 25.549,
@@ -1365,14 +1227,12 @@
       "fire": 30.1,
       "koru": 9.29,
       "nim": 11.369,
-      "lua": 517.139,
       "ts": 69.231,
       "fs": 127.37,
       "hs": 29.855,
       "kt": 69.544,
       "swift": 11.892,
       "dart": 23.473,
-      "cr": 10.817,
       "ex": 344.04,
       "dew": 53.584,
       "mach": 13.647
@@ -1389,8 +1249,6 @@
       "scala": 184.4,
       "h": 84.671,
       "hv": 85.913,
-      "aln": 89.278,
-      "metl": 120.112,
       "swt": 201.219,
       "blood": 84.668,
       "ocaml": 138.612,
@@ -1399,14 +1257,12 @@
       "fire": 98.895,
       "koru": 83.921,
       "nim": 81.205,
-      "lua": 939.564,
       "ts": 250.038,
       "fs": 126.068,
       "hs": 95.764,
       "kt": 144.336,
       "swift": 85.959,
       "dart": 109.225,
-      "cr": 86.776,
       "ex": 1532.755,
       "dew": 392.979,
       "mach": 87.155
@@ -1423,8 +1279,6 @@
       "scala": 159.105,
       "h": 71.451,
       "hv": 71.143,
-      "aln": 62.236,
-      "metl": 368.096,
       "swt": 143.682,
       "blood": 81.588,
       "ocaml": 74.327,
@@ -1433,14 +1287,12 @@
       "fire": 374.815,
       "koru": 107.368,
       "nim": 307.222,
-      "lua": 1591.069,
       "ts": 122.672,
       "fs": 126.76,
       "hs": 85.133,
       "kt": 125.337,
       "swift": 74.288,
       "dart": 79.989,
-      "cr": 100.604,
       "ex": 2480.294,
       "dew": 127.368,
       "mach": 79.937
@@ -1457,8 +1309,6 @@
       "scala": 98.951,
       "h": 16.333,
       "hv": 17.343,
-      "aln": 27.214,
-      "metl": 96.121,
       "swt": 73.884,
       "blood": 14.928,
       "ocaml": 20.974,
@@ -1467,14 +1317,12 @@
       "fire": 98.565,
       "koru": 13.78,
       "nim": 19.749,
-      "lua": 313.199,
       "ts": 74.84,
       "fs": 185.961,
       "hs": 25.61,
       "kt": 52.118,
       "swift": 18.303,
       "dart": 29.581,
-      "cr": 17.161,
       "ex": 324.324,
       "dew": 25.654,
       "mach": 19.077
@@ -1491,8 +1339,6 @@
       "scala": 164.258,
       "h": 36.269,
       "hv": 35.589,
-      "aln": 60.093,
-      "metl": 89.231,
       "swt": 162.367,
       "blood": 40.317,
       "ocaml": 96.944,
@@ -1501,14 +1347,12 @@
       "fire": 66.161,
       "koru": 34.462,
       "nim": 61.609,
-      "lua": 2218.66,
       "ts": 193.536,
       "fs": 85.474,
       "hs": 71.458,
       "kt": 125.014,
       "swift": 37.202,
       "dart": 79.138,
-      "cr": 38.102,
       "ex": 2133.168,
       "dew": 54.101,
       "mach": 42.223
@@ -1525,8 +1369,6 @@
       "scala": 491.195,
       "h": 140.929,
       "hv": 142.363,
-      "aln": 541.458,
-      "metl": 1825.997,
       "swt": 350.325,
       "blood": 151.457,
       "ocaml": 802.254,
@@ -1535,14 +1377,12 @@
       "fire": 775.627,
       "koru": 113.4,
       "nim": 253.432,
-      "lua": 6593.099,
       "ts": 906.007,
       "fs": 1240.807,
       "hs": 321.085,
       "kt": 424.807,
       "swift": 140.51,
       "dart": 404.361,
-      "cr": 166.363,
       "ex": 1188.4,
       "dew": 421.317,
       "mach": 271.778
@@ -1559,8 +1399,6 @@
       "scala": 410.437,
       "h": 309.105,
       "hv": 317.788,
-      "aln": 701.13,
-      "metl": 406.963,
       "swt": 828.737,
       "blood": 387.757,
       "ocaml": 1250.305,
@@ -1569,14 +1407,12 @@
       "fire": 479.962,
       "koru": 405.162,
       "nim": 299.299,
-      "lua": 8642.466,
       "ts": 928.3,
       "fs": 542.375,
       "hs": 494.189,
       "kt": 364.248,
       "swift": 400.08,
       "dart": 576.658,
-      "cr": 406.583,
       "ex": 2485.211,
       "dew": 523.041,
       "mach": 372.007
@@ -1593,8 +1429,6 @@
       "scala": 550.942,
       "h": 219.476,
       "hv": 220.886,
-      "aln": 205.615,
-      "metl": 994.155,
       "swt": 570.573,
       "blood": 220.461,
       "ocaml": 447.541,
@@ -1603,14 +1437,12 @@
       "fire": 1763.755,
       "koru": 208.513,
       "nim": 208.926,
-      "lua": 2654.962,
       "ts": 343.526,
       "fs": 252.681,
       "hs": 426.939,
       "kt": 514.251,
       "swift": 221.814,
       "dart": 250.726,
-      "cr": 222.074,
       "ex": 2157.999,
       "dew": 228.608,
       "mach": 260.643
@@ -1627,8 +1459,6 @@
       "scala": 168.875,
       "h": 15.052,
       "hv": 15.541,
-      "aln": 17.309,
-      "metl": 139.487,
       "swt": 133.767,
       "blood": 16.289,
       "ocaml": 70.773,
@@ -1637,14 +1467,12 @@
       "fire": 265.016,
       "koru": 10.791,
       "nim": 40.777,
-      "lua": 838.836,
       "ts": 197.193,
       "fs": 69.151,
       "hs": 99.99,
       "kt": 124.686,
       "swift": 17.749,
       "dart": 140.822,
-      "cr": 16.996,
       "ex": 1950.472,
       "dew": 25.805,
       "mach": 14.704
@@ -1661,8 +1489,6 @@
       "scala": 372.007,
       "h": 62.998,
       "hv": 66.342,
-      "aln": 133.376,
-      "metl": 434.092,
       "swt": 334.805,
       "blood": 61.931,
       "ocaml": 196.246,
@@ -1671,14 +1497,12 @@
       "fire": 452.783,
       "koru": 57.894,
       "nim": 83.438,
-      "lua": 1499.388,
       "ts": 319.724,
       "fs": 285.62,
       "hs": 154.161,
       "kt": 378.436,
       "swift": 73.673,
       "dart": 129.085,
-      "cr": 67.217,
       "ex": 919.052,
       "dew": 108.341,
       "mach": 88.964
@@ -1695,8 +1519,6 @@
       "scala": 275.826,
       "h": 22.947,
       "hv": 24.348,
-      "aln": 84.025,
-      "metl": 269.015,
       "swt": 53.998,
       "blood": 24.043,
       "ocaml": 130.256,
@@ -1705,14 +1527,12 @@
       "fire": 216.89,
       "koru": 17.102,
       "nim": 38.293,
-      "lua": 1080.489,
       "ts": 305.281,
       "fs": 327.143,
       "hs": 88.493,
       "kt": 252.689,
       "swift": 27.576,
       "dart": 81.285,
-      "cr": 27.207,
       "ex": 564.191,
       "dew": 62.778,
       "mach": 40.316
@@ -1729,8 +1549,6 @@
       "scala": 125.728,
       "h": 56.05,
       "hv": 71.608,
-      "aln": 13.488,
-      "metl": 27.594,
       "swt": 316.929,
       "blood": 73.584,
       "ocaml": 29.822,
@@ -1739,14 +1557,12 @@
       "fire": 38.729,
       "koru": 36.803,
       "nim": 19.588,
-      "lua": 226.979,
       "ts": 238.112,
       "fs": 329.766,
       "hs": 48.156,
       "kt": 68.94,
       "swift": 87.24,
       "dart": 175.612,
-      "cr": 504.399,
       "ex": 184.995,
       "dew": 16.96,
       "mach": 36.323
@@ -1809,16 +1625,6 @@
         67.978,
         68.324
       ],
-      "aln": [
-        108.905,
-        110.087,
-        110.061
-      ],
-      "metl": [
-        205.039,
-        207.414,
-        212.051
-      ],
       "swt": [
         137.606,
         139.112,
@@ -1859,11 +1665,6 @@
         103.92,
         98.114
       ],
-      "lua": [
-        1501.232,
-        1494.887,
-        1537.095
-      ],
       "ts": [
         149.528,
         148.383,
@@ -1893,11 +1694,6 @@
         137.244,
         137.6,
         138.112
-      ],
-      "cr": [
-        73.463,
-        68.366,
-        69.245
       ],
       "ex": [
         2785.211,
@@ -1971,16 +1767,6 @@
         756.809,
         755.287
       ],
-      "aln": [
-        475.945,
-        476.752,
-        475.348
-      ],
-      "metl": [
-        5790.279,
-        5791.828,
-        5776.114
-      ],
       "swt": [
         2344.253,
         2332.555,
@@ -2021,11 +1807,6 @@
         826.573,
         825.4
       ],
-      "lua": [
-        19376.707,
-        19506.657,
-        19332.154
-      ],
       "ts": [
         1504.463,
         1519.153,
@@ -2055,11 +1836,6 @@
         808.547,
         817.657,
         806.042
-      ],
-      "cr": [
-        922.081,
-        919.932,
-        925.39
       ],
       "ex": [
         9981.44,
@@ -2133,16 +1909,6 @@
         19.356,
         19.497
       ],
-      "aln": [
-        17.351,
-        17.435,
-        17.109
-      ],
-      "metl": [
-        252.983,
-        253.598,
-        254.484
-      ],
       "swt": [
         168.268,
         168.378,
@@ -2183,11 +1949,6 @@
         103.668,
         103.185
       ],
-      "lua": [
-        1212.905,
-        1160.758,
-        1227.05
-      ],
       "ts": [
         145.664,
         146.167,
@@ -2217,11 +1978,6 @@
         92.955,
         93.754,
         92.467
-      ],
-      "cr": [
-        19.412,
-        19.154,
-        19.168
       ],
       "ex": [
         1944.959,
@@ -2295,16 +2051,6 @@
         823.577,
         822.95
       ],
-      "aln": [
-        744.675,
-        742.679,
-        742.636
-      ],
-      "metl": [
-        3545.039,
-        3529.123,
-        3519.565
-      ],
       "swt": [
         1132.754,
         1133.39,
@@ -2345,11 +2091,6 @@
         771.908,
         772.232
       ],
-      "lua": [
-        8212.345,
-        7909.477,
-        7779.887
-      ],
       "ts": [
         815.893,
         815.586,
@@ -2379,11 +2120,6 @@
         852.214,
         850.275,
         846.879
-      ],
-      "cr": [
-        823.304,
-        820.857,
-        820.707
       ],
       "ex": [
         7392.509,
@@ -2457,16 +2193,6 @@
         88.726,
         88.7
       ],
-      "aln": [
-        152.821,
-        152.887,
-        150.425
-      ],
-      "metl": [
-        117.085,
-        115.557,
-        116.849
-      ],
       "swt": [
         143.48,
         144.413,
@@ -2507,11 +2233,6 @@
         100.09,
         100.248
       ],
-      "lua": [
-        660.372,
-        652.451,
-        657.854
-      ],
       "ts": [
         204.486,
         202.202,
@@ -2541,11 +2262,6 @@
         107.998,
         107.473,
         106.949
-      ],
-      "cr": [
-        90.045,
-        90.952,
-        89.586
       ],
       "ex": [
         2356.472,
@@ -2619,16 +2335,6 @@
         337.53,
         338.891
       ],
-      "aln": [
-        788.128,
-        792.162,
-        790.436
-      ],
-      "metl": [
-        4250.82,
-        4248.609,
-        4248.706
-      ],
       "swt": [
         729.808,
         733.621,
@@ -2669,11 +2375,6 @@
         327.35,
         328.919
       ],
-      "lua": [
-        15912.528,
-        16028.519,
-        16538.866
-      ],
       "ts": [
         541.299,
         544.172,
@@ -2703,11 +2404,6 @@
         772.053,
         781.379,
         772.462
-      ],
-      "cr": [
-        316.998,
-        320.741,
-        318.072
       ],
       "ex": [
         2447.572,
@@ -2781,16 +2477,6 @@
         109.352,
         111.451
       ],
-      "aln": [
-        369.873,
-        392.167,
-        391.61
-      ],
-      "metl": [
-        204.238,
-        211.261,
-        204.408
-      ],
       "swt": [
         233.239,
         237.405,
@@ -2831,11 +2517,6 @@
         126.737,
         120.687
       ],
-      "lua": [
-        1187.935,
-        1204.029,
-        1165.832
-      ],
       "ts": [
         565.344,
         572.681,
@@ -2865,11 +2546,6 @@
         144.034,
         156.203,
         143.254
-      ],
-      "cr": [
-        118.733,
-        115.357,
-        113.404
       ],
       "ex": [
         3395.146,
@@ -2943,16 +2619,6 @@
         83.898,
         83.465
       ],
-      "aln": [
-        44.961,
-        42.682,
-        44.294
-      ],
-      "metl": [
-        94.913,
-        95.739,
-        93.974
-      ],
       "swt": [
         355.901,
         360.903,
@@ -2993,11 +2659,6 @@
         68.622,
         68.391
       ],
-      "lua": [
-        1081.91,
-        1094.314,
-        1088.697
-      ],
       "ts": [
         204.925,
         222.103,
@@ -3027,11 +2688,6 @@
         88.039,
         90.188,
         87.53
-      ],
-      "cr": [
-        110.386,
-        123.531,
-        108.649
       ],
       "ex": [
         211.617,
@@ -3105,16 +2761,6 @@
         10.271,
         10.375
       ],
-      "aln": [
-        25.779,
-        26.362,
-        25.923
-      ],
-      "metl": [
-        28.309,
-        28.19,
-        28.651
-      ],
       "swt": [
         34.353,
         34.629,
@@ -3155,11 +2801,6 @@
         11.369,
         11.333
       ],
-      "lua": [
-        543.532,
-        512.721,
-        518.563
-      ],
       "ts": [
         70.124,
         68.657,
@@ -3189,11 +2830,6 @@
         23.548,
         23.473,
         23.047
-      ],
-      "cr": [
-        10.981,
-        11.714,
-        10.453
       ],
       "ex": [
         341.958,
@@ -3267,16 +2903,6 @@
         91.391,
         82.892
       ],
-      "aln": [
-        89.278,
-        90.705,
-        88.969
-      ],
-      "metl": [
-        116.474,
-        137.448,
-        118.854
-      ],
       "swt": [
         201.164,
         215.782,
@@ -3317,11 +2943,6 @@
         82.683,
         79.477
       ],
-      "lua": [
-        900.906,
-        961.069,
-        939.564
-      ],
       "ts": [
         250.038,
         253.383,
@@ -3351,11 +2972,6 @@
         109.199,
         116.114,
         109.048
-      ],
-      "cr": [
-        82.538,
-        91.304,
-        85.377
       ],
       "ex": [
         1527.334,
@@ -3429,16 +3045,6 @@
         71.51,
         70.77
       ],
-      "aln": [
-        61.934,
-        64.663,
-        62.236
-      ],
-      "metl": [
-        368.426,
-        365.975,
-        368.779
-      ],
       "swt": [
         143.114,
         142.912,
@@ -3479,11 +3085,6 @@
         307.222,
         295.918
       ],
-      "lua": [
-        1574.627,
-        1590.618,
-        1617.973
-      ],
       "ts": [
         121.102,
         122.672,
@@ -3513,11 +3114,6 @@
         79.989,
         79.798,
         80.154
-      ],
-      "cr": [
-        81.551,
-        128.668,
-        84.699
       ],
       "ex": [
         2503.489,
@@ -3591,16 +3187,6 @@
         16.91,
         17.343
       ],
-      "aln": [
-        28.389,
-        27.115,
-        27.245
-      ],
-      "metl": [
-        96.336,
-        95.953,
-        96.116
-      ],
       "swt": [
         73.884,
         73.854,
@@ -3641,11 +3227,6 @@
         19.749,
         19.73
       ],
-      "lua": [
-        313.199,
-        315.01,
-        299.622
-      ],
       "ts": [
         75.669,
         73.504,
@@ -3675,11 +3256,6 @@
         30.061,
         29.354,
         29.238
-      ],
-      "cr": [
-        17.249,
-        17.161,
-        17.146
       ],
       "ex": [
         324.324,
@@ -3753,16 +3329,6 @@
         35.749,
         35.232
       ],
-      "aln": [
-        60.229,
-        59.305,
-        60.093
-      ],
-      "metl": [
-        88.796,
-        89.33,
-        89.231
-      ],
       "swt": [
         162.991,
         162.367,
@@ -3803,11 +3369,6 @@
         61.667,
         59.481
       ],
-      "lua": [
-        2296.439,
-        2204.413,
-        2235.907
-      ],
       "ts": [
         192.292,
         193.912,
@@ -3837,11 +3398,6 @@
         78.586,
         79.638,
         78.472
-      ],
-      "cr": [
-        38.735,
-        38.102,
-        37.916
       ],
       "ex": [
         2124.766,
@@ -3915,16 +3471,6 @@
         142.363,
         142.721
       ],
-      "aln": [
-        543.248,
-        543.668,
-        541.449
-      ],
-      "metl": [
-        1825.997,
-        1829.537,
-        1825.257
-      ],
       "swt": [
         350.718,
         351.293,
@@ -3965,11 +3511,6 @@
         252.902,
         255.214
       ],
-      "lua": [
-        6575.597,
-        6587.318,
-        6724.344
-      ],
       "ts": [
         902.932,
         906.536,
@@ -3999,11 +3540,6 @@
         403.525,
         404.047,
         404.401
-      ],
-      "cr": [
-        166.363,
-        166.229,
-        166.958
       ],
       "ex": [
         1192.236,
@@ -4077,16 +3613,6 @@
         316.671,
         318.725
       ],
-      "aln": [
-        701.13,
-        708.616,
-        699.992
-      ],
-      "metl": [
-        406.963,
-        406.521,
-        407.013
-      ],
       "swt": [
         827.116,
         828.737,
@@ -4127,11 +3653,6 @@
         298.815,
         298.648
       ],
-      "lua": [
-        8518.554,
-        8642.466,
-        8661.395
-      ],
       "ts": [
         925.975,
         923.511,
@@ -4161,11 +3682,6 @@
         575.02,
         574.394,
         578.617
-      ],
-      "cr": [
-        406.826,
-        404.991,
-        408.424
       ],
       "ex": [
         2491.448,
@@ -4239,16 +3755,6 @@
         220.783,
         220.886
       ],
-      "aln": [
-        205.615,
-        205.708,
-        204.383
-      ],
-      "metl": [
-        1010.423,
-        994.611,
-        987.291
-      ],
       "swt": [
         570.573,
         570.075,
@@ -4289,11 +3795,6 @@
         208.281,
         208.926
       ],
-      "lua": [
-        2654.999,
-        2666.92,
-        2644.311
-      ],
       "ts": [
         336.752,
         341.558,
@@ -4323,11 +3824,6 @@
         250.726,
         251.937,
         249.205
-      ],
-      "cr": [
-        223.063,
-        221.789,
-        221.085
       ],
       "ex": [
         2152.634,
@@ -4401,16 +3897,6 @@
         15.079,
         15.411
       ],
-      "aln": [
-        16.956,
-        18.53,
-        17.309
-      ],
-      "metl": [
-        145.848,
-        139.487,
-        136.641
-      ],
       "swt": [
         133.767,
         139.794,
@@ -4451,11 +3937,6 @@
         41.953,
         38.112
       ],
-      "lua": [
-        818.525,
-        844.134,
-        817.78
-      ],
       "ts": [
         197.193,
         199.435,
@@ -4485,11 +3966,6 @@
         143.794,
         139.694,
         140.822
-      ],
-      "cr": [
-        16.928,
-        18.185,
-        16.045
       ],
       "ex": [
         1961.42,
@@ -4563,16 +4039,6 @@
         65.911,
         71.216
       ],
-      "aln": [
-        132.873,
-        133.81,
-        133.376
-      ],
-      "metl": [
-        434.522,
-        434.092,
-        431.23
-      ],
       "swt": [
         334.805,
         337.854,
@@ -4613,11 +4079,6 @@
         83.438,
         83.601
       ],
-      "lua": [
-        1493.288,
-        1525.201,
-        1499.388
-      ],
       "ts": [
         312.17,
         323.347,
@@ -4647,11 +4108,6 @@
         132.264,
         128.86,
         129.085
-      ],
-      "cr": [
-        67.217,
-        67.305,
-        67.048
       ],
       "ex": [
         916.603,
@@ -4725,16 +4181,6 @@
         26.637,
         24.348
       ],
-      "aln": [
-        86.17,
-        83.49,
-        84.383
-      ],
-      "metl": [
-        264.122,
-        273.011,
-        269.015
-      ],
       "swt": [
         53.759,
         54.915,
@@ -4775,11 +4221,6 @@
         37.345,
         39.776
       ],
-      "lua": [
-        1070.234,
-        1080.489,
-        1092.587
-      ],
       "ts": [
         290.018,
         315.01,
@@ -4809,11 +4250,6 @@
         80.5,
         80.408,
         89.091
-      ],
-      "cr": [
-        28.243,
-        26.928,
-        27.055
       ],
       "ex": [
         564.191,
@@ -4887,16 +4323,6 @@
         70.287,
         77.441
       ],
-      "aln": [
-        14.271,
-        13.488,
-        13.217
-      ],
-      "metl": [
-        26.346,
-        27.594,
-        27.967
-      ],
       "swt": [
         316.65,
         316.929,
@@ -4937,11 +4363,6 @@
         19.762,
         17.522
       ],
-      "lua": [
-        225.893,
-        233.825,
-        226.979
-      ],
       "ts": [
         224.775,
         244.747,
@@ -4971,11 +4392,6 @@
         172.182,
         186.908,
         175.612
-      ],
-      "cr": [
-        507.552,
-        470.256,
-        506.5
       ],
       "ex": [
         185.883,
@@ -5025,138 +4441,108 @@
         "compute18_vs_c": 1.0188,
         "st_vs_c": 1.0188,
         "mt_vs_c": 1.0646
-      },
-      {
-        "id": "aln",
-        "name": "Alien",
-        "color": "#6bd980",
-        "geomean_vs_c": 1.3843,
-        "score_c100": 72.2,
-        "compute18_vs_c": 1.5946,
-        "st_vs_c": 1.4254,
-        "mt_vs_c": 1.2678
       }
     ],
     "matrix_ms": {
       "01_sieve": {
         "c": 80.185,
         "h": 65.624,
-        "hv": 64.726,
-        "aln": 107.522
+        "hv": 64.726
       },
       "02_nbody": {
         "c": 760.211,
         "h": 754.667,
-        "hv": 753.923,
-        "aln": 470.498
+        "hv": 753.923
       },
       "03_matmul": {
         "c": 16.823,
         "h": 16.662,
-        "hv": 16.53,
-        "aln": 15.461
+        "hv": 16.53
       },
       "04_mandelbrot": {
         "c": 770.177,
         "h": 820.194,
-        "hv": 820.023,
-        "aln": 739.839
+        "hv": 820.023
       },
       "05_quicksort": {
         "c": 87.757,
         "h": 86.748,
-        "hv": 84.642,
-        "aln": 148.364
+        "hv": 84.642
       },
       "06_sha256": {
         "c": 278.323,
         "h": 325.065,
-        "hv": 332.89,
-        "aln": 789.538
+        "hv": 332.89
       },
       "07_hashmap": {
         "c": 109.748,
         "h": 104.07,
-        "hv": 107.157,
-        "aln": 379.733
+        "hv": 107.157
       },
       "08_binary_trees": {
         "c": 139.319,
         "h": 159.819,
-        "hv": 78.484,
-        "aln": 35.94
+        "hv": 78.484
       },
       "09_json_parse": {
         "c": 7.861,
         "h": 7.264,
-        "hv": 7.694,
-        "aln": 25.452
+        "hv": 7.694
       },
       "10_dijkstra": {
         "c": 84.209,
         "h": 84.02,
-        "hv": 83.128,
-        "aln": 85.818
+        "hv": 83.128
       },
       "11_fft": {
         "c": 76.996,
         "h": 72.033,
-        "hv": 79.023,
-        "aln": 60.44
+        "hv": 79.023
       },
       "12_raytrace": {
         "c": 15.472,
         "h": 24.002,
-        "hv": 14.541,
-        "aln": 26.224
+        "hv": 14.541
       },
       "13_lz77": {
         "c": 30.904,
         "h": 31.091,
-        "hv": 33.149,
-        "aln": 56.585
+        "hv": 33.149
       },
       "14_blake3": {
         "c": 124.216,
         "h": 140.984,
-        "hv": 139.334,
-        "aln": 539.899
+        "hv": 139.334
       },
       "15_regex_nfa": {
         "c": 381.612,
         "h": 306.712,
-        "hv": 311.455,
-        "aln": 709.666
+        "hv": 311.455
       },
       "16_mt_mandelbrot": {
         "c": 204.955,
         "h": 217.647,
-        "hv": 217.901,
-        "aln": 203.103
+        "hv": 217.901
       },
       "17_mt_matmul": {
         "c": 19.063,
         "h": 13.25,
-        "hv": 13.675,
-        "aln": 12.849
+        "hv": 13.675
       },
       "18_mt_raytrace": {
         "c": 67.088,
         "h": 104.268,
-        "hv": 66.362,
-        "aln": 132.842
+        "hv": 66.362
       },
       "19_mt_blake3": {
         "c": 20.381,
         "h": 21.552,
-        "hv": 21.554,
-        "aln": 86.693
+        "hv": 21.554
       },
       "20_mt_binary_trees": {
         "c": 35.347,
         "h": 39.848,
-        "hv": 66.129,
-        "aln": 20.579
+        "hv": 66.129
       }
     }
   },
@@ -5167,30 +4553,10 @@
     "platform": "linux x86_64",
     "cpu": "AMD Ryzen 9 7950X 16-Core Processor",
     "runs_per_cell": 3,
-    "total_samples": 1920,
+    "total_samples": 1680,
     "control_lang": "c",
     "control_label": "C (gcc -O3)",
     "languages": [
-      {
-        "id": "metl",
-        "name": "Metal",
-        "color": "#33d19e",
-        "tier": "Native AOT",
-        "memory": "Static arena (08/20)",
-        "repo": "https://github.com/ParkerrDev/metal-lang",
-        "is_control": false,
-        "geomean_vs_c": 0.7239,
-        "score_c100": 138.1,
-        "small_vs_c": 0.8293,
-        "heavy_vs_c": 0.6241,
-        "st_vs_c": 0.8162,
-        "mt_vs_c": 0.5049,
-        "median_rss_kib": 5014,
-        "max_rss_kib": 108696,
-        "min_rss_kib": 1092,
-        "lowest_in_row": 4,
-        "rank_vs_c": 1
-      },
       {
         "id": "mach",
         "name": "Mach",
@@ -5208,8 +4574,8 @@
         "median_rss_kib": 5016,
         "max_rss_kib": 104432,
         "min_rss_kib": 1068,
-        "lowest_in_row": 4,
-        "rank_vs_c": 2
+        "lowest_in_row": 5,
+        "rank_vs_c": 1
       },
       {
         "id": "koru",
@@ -5229,7 +4595,7 @@
         "max_rss_kib": 105712,
         "min_rss_kib": 1092,
         "lowest_in_row": 0,
-        "rank_vs_c": 3
+        "rank_vs_c": 2
       },
       {
         "id": "nim",
@@ -5249,7 +4615,7 @@
         "max_rss_kib": 132884,
         "min_rss_kib": 1092,
         "lowest_in_row": 0,
-        "rank_vs_c": 4
+        "rank_vs_c": 3
       },
       {
         "id": "c",
@@ -5268,8 +4634,8 @@
         "median_rss_kib": 6398,
         "max_rss_kib": 107316,
         "min_rss_kib": 1316,
-        "lowest_in_row": 0,
-        "rank_vs_c": 5
+        "lowest_in_row": 1,
+        "rank_vs_c": 4
       },
       {
         "id": "swt",
@@ -5288,8 +4654,8 @@
         "median_rss_kib": 6008,
         "max_rss_kib": 170004,
         "min_rss_kib": 1060,
-        "lowest_in_row": 3,
-        "rank_vs_c": 6
+        "lowest_in_row": 5,
+        "rank_vs_c": 5
       },
       {
         "id": "h",
@@ -5309,7 +4675,7 @@
         "max_rss_kib": 107608,
         "min_rss_kib": 1112,
         "lowest_in_row": 1,
-        "rank_vs_c": 7
+        "rank_vs_c": 6
       },
       {
         "id": "zig",
@@ -5329,7 +4695,7 @@
         "max_rss_kib": 105208,
         "min_rss_kib": 1060,
         "lowest_in_row": 2,
-        "rank_vs_c": 8
+        "rank_vs_c": 7
       },
       {
         "id": "fire",
@@ -5348,8 +4714,8 @@
         "median_rss_kib": 7126,
         "max_rss_kib": 99504,
         "min_rss_kib": 1116,
-        "lowest_in_row": 2,
-        "rank_vs_c": 9
+        "lowest_in_row": 3,
+        "rank_vs_c": 8
       },
       {
         "id": "blood",
@@ -5369,7 +4735,7 @@
         "max_rss_kib": 132376,
         "min_rss_kib": 1408,
         "lowest_in_row": 0,
-        "rank_vs_c": 10
+        "rank_vs_c": 9
       },
       {
         "id": "rs",
@@ -5389,7 +4755,7 @@
         "max_rss_kib": 108352,
         "min_rss_kib": 1692,
         "lowest_in_row": 0,
-        "rank_vs_c": 11
+        "rank_vs_c": 10
       },
       {
         "id": "hv",
@@ -5409,7 +4775,7 @@
         "max_rss_kib": 107740,
         "min_rss_kib": 1928,
         "lowest_in_row": 0,
-        "rank_vs_c": 12
+        "rank_vs_c": 11
       },
       {
         "id": "dew",
@@ -5429,7 +4795,7 @@
         "max_rss_kib": 104580,
         "min_rss_kib": 1060,
         "lowest_in_row": 3,
-        "rank_vs_c": 13
+        "rank_vs_c": 12
       },
       {
         "id": "cpp",
@@ -5449,7 +4815,7 @@
         "max_rss_kib": 109408,
         "min_rss_kib": 1316,
         "lowest_in_row": 0,
-        "rank_vs_c": 14
+        "rank_vs_c": 13
       },
       {
         "id": "d",
@@ -5469,7 +4835,7 @@
         "max_rss_kib": 155712,
         "min_rss_kib": 2184,
         "lowest_in_row": 0,
-        "rank_vs_c": 15
+        "rank_vs_c": 14
       },
       {
         "id": "v",
@@ -5489,47 +4855,7 @@
         "max_rss_kib": 108956,
         "min_rss_kib": 2344,
         "lowest_in_row": 0,
-        "rank_vs_c": 16
-      },
-      {
-        "id": "lua",
-        "name": "Lua",
-        "color": "#2c5aa0",
-        "tier": "Scripting",
-        "memory": "Incremental/generational GC",
-        "repo": "https://github.com/lua/lua",
-        "is_control": false,
-        "geomean_vs_c": 1.6572,
-        "score_c100": 60.3,
-        "small_vs_c": 2.0393,
-        "heavy_vs_c": 2.0746,
-        "st_vs_c": 2.0198,
-        "mt_vs_c": 0.9154,
-        "median_rss_kib": 9070,
-        "max_rss_kib": 221136,
-        "min_rss_kib": 2012,
-        "lowest_in_row": 1,
-        "rank_vs_c": 17
-      },
-      {
-        "id": "cr",
-        "name": "Crystal",
-        "color": "#776791",
-        "tier": "Native AOT",
-        "memory": "Boehm GC",
-        "repo": "https://github.com/crystal-lang/crystal",
-        "is_control": false,
-        "geomean_vs_c": 1.6806,
-        "score_c100": 59.5,
-        "small_vs_c": 2.2175,
-        "heavy_vs_c": 1.5089,
-        "st_vs_c": 1.6859,
-        "mt_vs_c": 1.6647,
-        "median_rss_kib": 8436,
-        "max_rss_kib": 119248,
-        "min_rss_kib": 3100,
-        "lowest_in_row": 0,
-        "rank_vs_c": 18
+        "rank_vs_c": 15
       },
       {
         "id": "go",
@@ -5549,7 +4875,7 @@
         "max_rss_kib": 137396,
         "min_rss_kib": 5628,
         "lowest_in_row": 0,
-        "rank_vs_c": 19
+        "rank_vs_c": 16
       },
       {
         "id": "hs",
@@ -5569,27 +4895,7 @@
         "max_rss_kib": 115360,
         "min_rss_kib": 5260,
         "lowest_in_row": 0,
-        "rank_vs_c": 20
-      },
-      {
-        "id": "aln",
-        "name": "Alien",
-        "color": "#6bd980",
-        "tier": "Native AOT",
-        "memory": "GC / Managed",
-        "repo": "https://github.com/alienlang/alien",
-        "is_control": false,
-        "geomean_vs_c": 2.5871,
-        "score_c100": 38.7,
-        "small_vs_c": 1.6131,
-        "heavy_vs_c": 2.0018,
-        "st_vs_c": 1.548,
-        "mt_vs_c": 12.0775,
-        "median_rss_kib": 16422,
-        "max_rss_kib": 231468,
-        "min_rss_kib": 2076,
-        "lowest_in_row": 0,
-        "rank_vs_c": 21
+        "rank_vs_c": 17
       },
       {
         "id": "ocaml",
@@ -5609,7 +4915,7 @@
         "max_rss_kib": 111524,
         "min_rss_kib": 4908,
         "lowest_in_row": 0,
-        "rank_vs_c": 22
+        "rank_vs_c": 18
       },
       {
         "id": "swift",
@@ -5629,7 +4935,7 @@
         "max_rss_kib": 116888,
         "min_rss_kib": 8608,
         "lowest_in_row": 0,
-        "rank_vs_c": 23
+        "rank_vs_c": 19
       },
       {
         "id": "dart",
@@ -5649,7 +4955,7 @@
         "max_rss_kib": 308632,
         "min_rss_kib": 6000,
         "lowest_in_row": 0,
-        "rank_vs_c": 24
+        "rank_vs_c": 20
       },
       {
         "id": "rb",
@@ -5669,7 +4975,7 @@
         "max_rss_kib": 191488,
         "min_rss_kib": 16008,
         "lowest_in_row": 0,
-        "rank_vs_c": 25
+        "rank_vs_c": 21
       },
       {
         "id": "cs",
@@ -5689,7 +4995,7 @@
         "max_rss_kib": 162508,
         "min_rss_kib": 27888,
         "lowest_in_row": 0,
-        "rank_vs_c": 26
+        "rank_vs_c": 22
       },
       {
         "id": "fs",
@@ -5709,7 +5015,7 @@
         "max_rss_kib": 165776,
         "min_rss_kib": 31696,
         "lowest_in_row": 0,
-        "rank_vs_c": 27
+        "rank_vs_c": 23
       },
       {
         "id": "kt",
@@ -5729,7 +5035,7 @@
         "max_rss_kib": 420916,
         "min_rss_kib": 50380,
         "lowest_in_row": 0,
-        "rank_vs_c": 28
+        "rank_vs_c": 24
       },
       {
         "id": "scala",
@@ -5749,7 +5055,7 @@
         "max_rss_kib": 418180,
         "min_rss_kib": 62180,
         "lowest_in_row": 0,
-        "rank_vs_c": 29
+        "rank_vs_c": 25
       },
       {
         "id": "ts",
@@ -5769,7 +5075,7 @@
         "max_rss_kib": 954576,
         "min_rss_kib": 73172,
         "lowest_in_row": 0,
-        "rank_vs_c": 30
+        "rank_vs_c": 26
       },
       {
         "id": "ex",
@@ -5789,7 +5095,7 @@
         "max_rss_kib": 769472,
         "min_rss_kib": 80488,
         "lowest_in_row": 0,
-        "rank_vs_c": 31
+        "rank_vs_c": 27
       },
       {
         "id": "php",
@@ -5809,7 +5115,7 @@
         "max_rss_kib": 1158220,
         "min_rss_kib": 101456,
         "lowest_in_row": 0,
-        "rank_vs_c": 32
+        "rank_vs_c": 28
       }
     ],
     "workloads": [
@@ -5835,9 +5141,9 @@
         "id": "03_matmul",
         "name": "Dense 512x512 f64 matrix multiplication (i-k-j)",
         "threading": "single-threaded",
-        "lowest_lang_id": "metl",
-        "lowest_lang": "Metal",
-        "lowest_kib": 6008,
+        "lowest_lang_id": "swt",
+        "lowest_lang": "Sweat",
+        "lowest_kib": 6144,
         "c_kib": 7000
       },
       {
@@ -5889,9 +5195,9 @@
         "id": "09_json_parse",
         "name": "Recursive-descent JSON parser over synthetic records",
         "threading": "single-threaded",
-        "lowest_lang_id": "metl",
-        "lowest_lang": "Metal",
-        "lowest_kib": 9320,
+        "lowest_lang_id": "swt",
+        "lowest_lang": "Sweat",
+        "lowest_kib": 9828,
         "c_kib": 11848
       },
       {
@@ -5961,9 +5267,9 @@
         "id": "17_mt_matmul",
         "name": "Multi-threaded 1024x1024 f64 matrix multiply (16 workers)",
         "threading": "multi-threaded",
-        "lowest_lang_id": "lua",
-        "lowest_lang": "Lua",
-        "lowest_kib": 11760,
+        "lowest_lang_id": "fire",
+        "lowest_lang": "Fire",
+        "lowest_kib": 25060,
         "c_kib": 25224
       },
       {
@@ -5979,18 +5285,18 @@
         "id": "19_mt_blake3",
         "name": "Multi-threaded BLAKE3 over 256 MiB (64 tasks, 16 workers)",
         "threading": "multi-threaded",
-        "lowest_lang_id": "metl",
-        "lowest_lang": "Metal",
-        "lowest_kib": 4100,
+        "lowest_lang_id": "c",
+        "lowest_lang": "C",
+        "lowest_kib": 5340,
         "c_kib": 5340
       },
       {
         "id": "20_mt_binary_trees",
         "name": "Multi-threaded binary tree churn (depth 4..16, 16 workers)",
         "threading": "multi-threaded",
-        "lowest_lang_id": "metl",
-        "lowest_lang": "Metal",
-        "lowest_kib": 6148,
+        "lowest_lang_id": "mach",
+        "lowest_lang": "Mach",
+        "lowest_kib": 24064,
         "c_kib": 73304
       }
     ],
@@ -6007,8 +5313,6 @@
         "scala": 66984,
         "h": 7160,
         "hv": 7492,
-        "aln": 6176,
-        "metl": 5916,
         "swt": 5872,
         "blood": 7388,
         "ocaml": 10872,
@@ -6017,14 +5321,12 @@
         "fire": 6920,
         "koru": 6832,
         "nim": 7340,
-        "lua": 8820,
         "ts": 76592,
         "fs": 39680,
         "hs": 11056,
         "kt": 57948,
         "swift": 13076,
         "dart": 12216,
-        "cr": 9264,
         "ex": 92908,
         "dew": 6040,
         "mach": 5908
@@ -6041,8 +5343,6 @@
         "scala": 62180,
         "h": 1112,
         "hv": 1972,
-        "aln": 2080,
-        "metl": 1092,
         "swt": 1072,
         "blood": 1408,
         "ocaml": 4908,
@@ -6051,14 +5351,12 @@
         "fire": 1664,
         "koru": 1092,
         "nim": 1092,
-        "lua": 2216,
         "ts": 73172,
         "fs": 32432,
         "hs": 5260,
         "kt": 51104,
         "swift": 8756,
         "dart": 6384,
-        "cr": 3232,
         "ex": 81328,
         "dew": 1072,
         "mach": 1080
@@ -6075,8 +5373,6 @@
         "scala": 68108,
         "h": 7204,
         "hv": 7228,
-        "aln": 10276,
-        "metl": 6008,
         "swt": 6144,
         "blood": 7824,
         "ocaml": 11380,
@@ -6085,14 +5381,12 @@
         "fire": 7636,
         "koru": 7308,
         "nim": 7224,
-        "lua": 9320,
         "ts": 78364,
         "fs": 40416,
         "hs": 10820,
         "kt": 59232,
         "swift": 13172,
         "dart": 11820,
-        "cr": 10000,
         "ex": 150092,
         "dew": 6164,
         "mach": 6160
@@ -6109,8 +5403,6 @@
         "scala": 62832,
         "h": 1348,
         "hv": 1928,
-        "aln": 2076,
-        "metl": 1092,
         "swt": 1092,
         "blood": 1892,
         "ocaml": 5412,
@@ -6119,14 +5411,12 @@
         "fire": 1376,
         "koru": 1604,
         "nim": 1604,
-        "lua": 6576,
         "ts": 73484,
         "fs": 34204,
         "hs": 5260,
         "kt": 51364,
         "swift": 8608,
         "dart": 6372,
-        "cr": 3772,
         "ex": 81352,
         "dew": 1060,
         "mach": 1092
@@ -6143,8 +5433,6 @@
         "scala": 79164,
         "h": 16640,
         "hv": 16900,
-        "aln": 18468,
-        "metl": 15564,
         "swt": 15548,
         "blood": 17040,
         "ocaml": 20596,
@@ -6153,14 +5441,12 @@
         "fire": 16180,
         "koru": 16640,
         "nim": 16728,
-        "lua": 19324,
         "ts": 94480,
         "fs": 49288,
         "hs": 20420,
         "kt": 68428,
         "swift": 24168,
         "dart": 21756,
-        "cr": 18832,
         "ex": 96824,
         "dew": 15440,
         "mach": 15452
@@ -6177,8 +5463,6 @@
         "scala": 64588,
         "h": 2096,
         "hv": 2152,
-        "aln": 2076,
-        "metl": 1112,
         "swt": 1092,
         "blood": 2628,
         "ocaml": 6076,
@@ -6187,14 +5471,12 @@
         "fire": 2120,
         "koru": 2116,
         "nim": 2356,
-        "lua": 4236,
         "ts": 73768,
         "fs": 31696,
         "hs": 5900,
         "kt": 55620,
         "swift": 9308,
         "dart": 7176,
-        "cr": 3972,
         "ex": 278204,
         "dew": 1092,
         "mach": 1068
@@ -6211,8 +5493,6 @@
         "scala": 221080,
         "h": 107608,
         "hv": 107740,
-        "aln": 231468,
-        "metl": 108696,
         "swt": 112764,
         "blood": 132376,
         "ocaml": 111524,
@@ -6221,14 +5501,12 @@
         "fire": 99504,
         "koru": 105712,
         "nim": 132884,
-        "lua": 221136,
         "ts": 187840,
         "fs": 165776,
         "hs": 115360,
         "kt": 209944,
         "swift": 113408,
         "dart": 110832,
-        "cr": 119248,
         "ex": 274092,
         "dew": 104580,
         "mach": 104432
@@ -6245,8 +5523,6 @@
         "scala": 376452,
         "h": 9304,
         "hv": 13128,
-        "aln": 43044,
-        "metl": 6056,
         "swt": 40984,
         "blood": 9876,
         "ocaml": 13056,
@@ -6255,14 +5531,12 @@
         "fire": 7332,
         "koru": 5208,
         "nim": 5432,
-        "lua": 52664,
         "ts": 295124,
         "fs": 62636,
         "hs": 13264,
         "kt": 364480,
         "swift": 20456,
         "dart": 49332,
-        "cr": 17644,
         "ex": 110892,
         "dew": 4096,
         "mach": 4096
@@ -6279,8 +5553,6 @@
         "scala": 79964,
         "h": 11092,
         "hv": 12184,
-        "aln": 14376,
-        "metl": 9320,
         "swt": 9828,
         "blood": 11928,
         "ocaml": 17392,
@@ -6289,14 +5561,12 @@
         "fire": 11636,
         "koru": 11876,
         "nim": 10884,
-        "lua": 25892,
         "ts": 87496,
         "fs": 47356,
         "hs": 19412,
         "kt": 68812,
         "swift": 18916,
         "dart": 17044,
-        "cr": 15668,
         "ex": 222904,
         "dew": 9872,
         "mach": 10852
@@ -6313,8 +5583,6 @@
         "scala": 87288,
         "h": 14636,
         "hv": 15068,
-        "aln": 24616,
-        "metl": 26064,
         "swt": 16616,
         "blood": 16712,
         "ocaml": 33456,
@@ -6323,14 +5591,12 @@
         "fire": 15120,
         "koru": 16252,
         "nim": 20288,
-        "lua": 29260,
         "ts": 91296,
         "fs": 53452,
         "hs": 17700,
         "kt": 80980,
         "swift": 22800,
         "dart": 21612,
-        "cr": 25160,
         "ex": 102640,
         "dew": 14940,
         "mach": 14984
@@ -6347,8 +5613,6 @@
         "scala": 66216,
         "h": 5716,
         "hv": 5844,
-        "aln": 6184,
-        "metl": 4112,
         "swt": 4096,
         "blood": 5556,
         "ocaml": 9268,
@@ -6357,14 +5621,12 @@
         "fire": 5852,
         "koru": 5848,
         "nim": 5824,
-        "lua": 6620,
         "ts": 78564,
         "fs": 37128,
         "hs": 9080,
         "kt": 58032,
         "swift": 12700,
         "dart": 10428,
-        "cr": 7608,
         "ex": 349484,
         "dew": 4116,
         "mach": 4112
@@ -6381,8 +5643,6 @@
         "scala": 63688,
         "h": 1628,
         "hv": 2172,
-        "aln": 4136,
-        "metl": 1092,
         "swt": 1092,
         "blood": 1672,
         "ocaml": 5276,
@@ -6391,14 +5651,12 @@
         "fire": 1652,
         "koru": 1112,
         "nim": 1112,
-        "lua": 2192,
         "ts": 77080,
         "fs": 33320,
         "hs": 9292,
         "kt": 50380,
         "swift": 8788,
         "dart": 6492,
-        "cr": 3488,
         "ex": 80488,
         "dew": 1076,
         "mach": 1072
@@ -6415,8 +5673,6 @@
         "scala": 119900,
         "h": 36244,
         "hv": 36708,
-        "aln": 43052,
-        "metl": 37792,
         "swt": 49724,
         "blood": 37608,
         "ocaml": 55080,
@@ -6425,14 +5681,12 @@
         "fire": 37004,
         "koru": 36516,
         "nim": 37244,
-        "lua": 181864,
         "ts": 109588,
         "fs": 70072,
         "hs": 40136,
         "kt": 110304,
         "swift": 44140,
         "dart": 41808,
-        "cr": 53228,
         "ex": 119048,
         "dew": 35352,
         "mach": 35248
@@ -6449,8 +5703,6 @@
         "scala": 67784,
         "h": 2136,
         "hv": 2440,
-        "aln": 2080,
-        "metl": 1092,
         "swt": 1092,
         "blood": 2372,
         "ocaml": 6200,
@@ -6459,14 +5711,12 @@
         "fire": 2108,
         "koru": 2084,
         "nim": 2356,
-        "lua": 4128,
         "ts": 78876,
         "fs": 32648,
         "hs": 6144,
         "kt": 57044,
         "swift": 9296,
         "dart": 7124,
-        "cr": 4112,
         "ex": 289104,
         "dew": 1080,
         "mach": 1080
@@ -6483,8 +5733,6 @@
         "scala": 66608,
         "h": 1388,
         "hv": 2012,
-        "aln": 4132,
-        "metl": 1092,
         "swt": 1060,
         "blood": 1656,
         "ocaml": 5140,
@@ -6493,14 +5741,12 @@
         "fire": 1116,
         "koru": 1092,
         "nim": 1356,
-        "lua": 2012,
         "ts": 76456,
         "fs": 34260,
         "hs": 9164,
         "kt": 57736,
         "swift": 8716,
         "dart": 6000,
-        "cr": 3100,
         "ex": 82772,
         "dew": 1072,
         "mach": 1072
@@ -6517,8 +5763,6 @@
         "scala": 73720,
         "h": 2672,
         "hv": 3464,
-        "aln": 90320,
-        "metl": 1792,
         "swt": 2068,
         "blood": 2232,
         "ocaml": 38644,
@@ -6527,14 +5771,12 @@
         "fire": 1688,
         "koru": 3160,
         "nim": 2908,
-        "lua": 2344,
         "ts": 410764,
         "fs": 34512,
         "hs": 8304,
         "kt": 56024,
         "swift": 10804,
         "dart": 7096,
-        "cr": 5336,
         "ex": 84000,
         "dew": 34960,
         "mach": 4124
@@ -6551,8 +5793,6 @@
         "scala": 91888,
         "h": 25220,
         "hv": 25588,
-        "aln": 85192,
-        "metl": 20972,
         "swt": 34824,
         "blood": 26688,
         "ocaml": 60852,
@@ -6561,14 +5801,12 @@
         "fire": 25060,
         "koru": 25736,
         "nim": 26204,
-        "lua": 11760,
         "ts": 430552,
         "fs": 58780,
         "hs": 30972,
         "kt": 85196,
         "swift": 32464,
         "dart": 308632,
-        "cr": 29952,
         "ex": 250848,
         "dew": 57488,
         "mach": 26652
@@ -6585,8 +5823,6 @@
         "scala": 81348,
         "h": 1948,
         "hv": 2164,
-        "aln": 105424,
-        "metl": 1108,
         "swt": 2068,
         "blood": 2144,
         "ocaml": 36440,
@@ -6595,14 +5831,12 @@
         "fire": 2192,
         "koru": 1368,
         "nim": 1644,
-        "lua": 2284,
         "ts": 415264,
         "fs": 33388,
         "hs": 71356,
         "kt": 68744,
         "swift": 9120,
         "dart": 6340,
-        "cr": 3536,
         "ex": 84504,
         "dew": 32908,
         "mach": 1076
@@ -6619,8 +5853,6 @@
         "scala": 89524,
         "h": 5548,
         "hv": 5944,
-        "aln": 61504,
-        "metl": 4100,
         "swt": 6156,
         "blood": 6184,
         "ocaml": 40336,
@@ -6629,14 +5861,12 @@
         "fire": 28516,
         "koru": 5576,
         "nim": 5644,
-        "lua": 10968,
         "ts": 420680,
         "fs": 36388,
         "hs": 10464,
         "kt": 78804,
         "swift": 12712,
         "dart": 76096,
-        "cr": 7312,
         "ex": 769472,
         "dew": 37004,
         "mach": 6172
@@ -6653,8 +5883,6 @@
         "scala": 418180,
         "h": 73044,
         "hv": 99964,
-        "aln": 164816,
-        "metl": 6148,
         "swt": 170004,
         "blood": 59200,
         "ocaml": 48936,
@@ -6663,14 +5891,12 @@
         "fire": 40552,
         "koru": 29296,
         "nim": 37920,
-        "lua": 29780,
         "ts": 954576,
         "fs": 135788,
         "hs": 76072,
         "kt": 420916,
         "swift": 116888,
         "dart": 79416,
-        "cr": 98996,
         "ex": 178940,
         "dew": 69544,
         "mach": 24064
@@ -6766,27 +5992,6 @@
             "is_control": false
           },
           {
-            "id": "cr",
-            "name": "Crystal",
-            "parity": true,
-            "file": "conciseness/01_log_report/prog.cr",
-            "raw_lines": 82,
-            "sloc": 70,
-            "non_ws_bytes": 1343,
-            "tokens": 457,
-            "tokens_per_sloc": 6.53,
-            "max_line_len": 78,
-            "anti_golf_warnings": [],
-            "rank": 4,
-            "sloc_vs_c": 0.547,
-            "color": "#776791",
-            "tier": "Native AOT",
-            "ext": "cr",
-            "memory": "Boehm GC",
-            "repo": "https://github.com/crystal-lang/crystal",
-            "is_control": false
-          },
-          {
             "id": "kt",
             "name": "Kotlin",
             "parity": true,
@@ -6798,7 +6003,7 @@
             "tokens_per_sloc": 7.83,
             "max_line_len": 117,
             "anti_golf_warnings": [],
-            "rank": 5,
+            "rank": 4,
             "sloc_vs_c": 0.586,
             "color": "#7f52ff",
             "tier": "Managed / JIT",
@@ -6819,7 +6024,7 @@
             "tokens_per_sloc": 8.99,
             "max_line_len": 108,
             "anti_golf_warnings": [],
-            "rank": 6,
+            "rank": 5,
             "sloc_vs_c": 0.602,
             "color": "#8847b9",
             "tier": "Managed / JIT",
@@ -6840,7 +6045,7 @@
             "tokens_per_sloc": 7.51,
             "max_line_len": 82,
             "anti_golf_warnings": [],
-            "rank": 7,
+            "rank": 6,
             "sloc_vs_c": 0.633,
             "color": "#777bb4",
             "tier": "Scripting",
@@ -6861,7 +6066,7 @@
             "tokens_per_sloc": 8.8,
             "max_line_len": 118,
             "anti_golf_warnings": [],
-            "rank": 8,
+            "rank": 7,
             "sloc_vs_c": 0.68,
             "color": "#8c5cdb",
             "tier": "Managed / JIT",
@@ -6882,7 +6087,7 @@
             "tokens_per_sloc": 6.83,
             "max_line_len": 80,
             "anti_golf_warnings": [],
-            "rank": 9,
+            "rank": 8,
             "sloc_vs_c": 0.688,
             "color": "#eab308",
             "tier": "Native AOT",
@@ -6903,7 +6108,7 @@
             "tokens_per_sloc": 8.18,
             "max_line_len": 113,
             "anti_golf_warnings": [],
-            "rank": 10,
+            "rank": 9,
             "sloc_vs_c": 0.688,
             "color": "#b0424f",
             "tier": "Native AOT",
@@ -6924,7 +6129,7 @@
             "tokens_per_sloc": 6.29,
             "max_line_len": 116,
             "anti_golf_warnings": [],
-            "rank": 11,
+            "rank": 10,
             "sloc_vs_c": 0.719,
             "color": "#f05138",
             "tier": "Native AOT",
@@ -6945,7 +6150,7 @@
             "tokens_per_sloc": 7.99,
             "max_line_len": 105,
             "anti_golf_warnings": [],
-            "rank": 12,
+            "rank": 11,
             "sloc_vs_c": 0.719,
             "color": "#dc322f",
             "tier": "Managed / JIT",
@@ -6966,7 +6171,7 @@
             "tokens_per_sloc": 10.07,
             "max_line_len": 110,
             "anti_golf_warnings": [],
-            "rank": 13,
+            "rank": 12,
             "sloc_vs_c": 0.773,
             "color": "#3b82f6",
             "tier": "Native AOT",
@@ -6987,7 +6192,7 @@
             "tokens_per_sloc": 6.8,
             "max_line_len": 126,
             "anti_golf_warnings": [],
-            "rank": 14,
+            "rank": 13,
             "sloc_vs_c": 0.781,
             "color": "#ec6813",
             "tier": "Native AOT",
@@ -7008,34 +6213,13 @@
             "tokens_per_sloc": 6.46,
             "max_line_len": 79,
             "anti_golf_warnings": [],
-            "rank": 15,
+            "rank": 14,
             "sloc_vs_c": 0.812,
             "color": "#00b4ab",
             "tier": "Native AOT",
             "ext": "dart",
             "memory": "Generational GC (Dart AOT)",
             "repo": "https://github.com/dart-lang/sdk",
-            "is_control": false
-          },
-          {
-            "id": "lua",
-            "name": "Lua",
-            "parity": true,
-            "file": "conciseness/01_log_report/prog.lua",
-            "raw_lines": 117,
-            "sloc": 109,
-            "non_ws_bytes": 2082,
-            "tokens": 680,
-            "tokens_per_sloc": 6.24,
-            "max_line_len": 105,
-            "anti_golf_warnings": [],
-            "rank": 16,
-            "sloc_vs_c": 0.852,
-            "color": "#2c5aa0",
-            "tier": "Scripting",
-            "ext": "lua",
-            "memory": "Incremental/generational GC",
-            "repo": "https://github.com/lua/lua",
             "is_control": false
           },
           {
@@ -7050,7 +6234,7 @@
             "tokens_per_sloc": 6.72,
             "max_line_len": 88,
             "anti_golf_warnings": [],
-            "rank": 17,
+            "rank": 15,
             "sloc_vs_c": 0.859,
             "color": "#3178c6",
             "tier": "Managed / JIT",
@@ -7071,7 +6255,7 @@
             "tokens_per_sloc": 7.09,
             "max_line_len": 133,
             "anti_golf_warnings": [],
-            "rank": 18,
+            "rank": 16,
             "sloc_vs_c": 0.914,
             "color": "#de703d",
             "tier": "Native AOT",
@@ -7092,7 +6276,7 @@
             "tokens_per_sloc": 9.0,
             "max_line_len": 112,
             "anti_golf_warnings": [],
-            "rank": 19,
+            "rank": 17,
             "sloc_vs_c": 0.922,
             "color": "#f97316",
             "tier": "Native AOT",
@@ -7113,7 +6297,7 @@
             "tokens_per_sloc": 5.86,
             "max_line_len": 75,
             "anti_golf_warnings": [],
-            "rank": 20,
+            "rank": 18,
             "sloc_vs_c": 0.977,
             "color": "#00add8",
             "tier": "Native AOT",
@@ -7134,7 +6318,7 @@
             "tokens_per_sloc": 9.98,
             "max_line_len": 97,
             "anti_golf_warnings": [],
-            "rank": 21,
+            "rank": 19,
             "sloc_vs_c": 1.0,
             "color": "#94a3b8",
             "tier": "Native AOT",
@@ -7155,7 +6339,7 @@
             "tokens_per_sloc": 9.28,
             "max_line_len": 100,
             "anti_golf_warnings": [],
-            "rank": 22,
+            "rank": 20,
             "sloc_vs_c": 1.016,
             "color": "#14b8a6",
             "tier": "Native AOT",
@@ -7176,7 +6360,7 @@
             "tokens_per_sloc": 9.37,
             "max_line_len": 100,
             "anti_golf_warnings": [],
-            "rank": 23,
+            "rank": 21,
             "sloc_vs_c": 1.039,
             "color": "#f7a32e",
             "tier": "Native AOT",
@@ -7197,34 +6381,13 @@
             "tokens_per_sloc": 5.01,
             "max_line_len": 109,
             "anti_golf_warnings": [],
-            "rank": 24,
+            "rank": 22,
             "sloc_vs_c": 1.078,
             "color": "#59ade0",
             "tier": "Native AOT",
             "ext": "v",
             "memory": "GC / autofree",
             "repo": "https://github.com/vlang/v",
-            "is_control": false
-          },
-          {
-            "id": "aln",
-            "name": "Alien",
-            "parity": true,
-            "file": "conciseness/01_log_report/prog.aln",
-            "raw_lines": 170,
-            "sloc": 146,
-            "non_ws_bytes": 4354,
-            "tokens": 1917,
-            "tokens_per_sloc": 13.13,
-            "max_line_len": 107,
-            "anti_golf_warnings": [],
-            "rank": 25,
-            "sloc_vs_c": 1.141,
-            "color": "#6bd980",
-            "tier": "Native AOT",
-            "ext": "aln",
-            "memory": "GC / Managed",
-            "repo": "https://github.com/alienlang/alien",
             "is_control": false
           },
           {
@@ -7239,7 +6402,7 @@
             "tokens_per_sloc": 5.07,
             "max_line_len": 107,
             "anti_golf_warnings": [],
-            "rank": 26,
+            "rank": 23,
             "sloc_vs_c": 1.305,
             "color": "#e62429",
             "tier": "Native AOT",
@@ -7260,7 +6423,7 @@
             "tokens_per_sloc": 5.51,
             "max_line_len": 107,
             "anti_golf_warnings": [],
-            "rank": 27,
+            "rank": 24,
             "sloc_vs_c": 1.336,
             "color": "#00d4a1",
             "tier": "Native AOT",
@@ -7281,7 +6444,7 @@
             "tokens_per_sloc": 9.1,
             "max_line_len": 133,
             "anti_golf_warnings": [],
-            "rank": 28,
+            "rank": 25,
             "sloc_vs_c": 1.383,
             "color": "#e11d90",
             "tier": "Native AOT",
@@ -7302,7 +6465,7 @@
             "tokens_per_sloc": 8.98,
             "max_line_len": 106,
             "anti_golf_warnings": [],
-            "rank": 29,
+            "rank": 26,
             "sloc_vs_c": 1.391,
             "color": "#1b8a4b",
             "tier": "Native AOT",
@@ -7323,7 +6486,7 @@
             "tokens_per_sloc": 7.54,
             "max_line_len": 107,
             "anti_golf_warnings": [],
-            "rank": 30,
+            "rank": 27,
             "sloc_vs_c": 1.422,
             "color": "#a3144d",
             "tier": "Native AOT",
@@ -7344,34 +6507,13 @@
             "tokens_per_sloc": 6.24,
             "max_line_len": 109,
             "anti_golf_warnings": [],
-            "rank": 31,
+            "rank": 28,
             "sloc_vs_c": 1.961,
             "color": "#b8cc4a",
             "tier": "Native AOT",
             "ext": "swt",
             "memory": "Ownership / Box",
             "repo": "https://github.com/taserob/sweat-lang",
-            "is_control": false
-          },
-          {
-            "id": "metl",
-            "name": "Metal",
-            "parity": true,
-            "file": "conciseness/01_log_report/prog.metl",
-            "raw_lines": 344,
-            "sloc": 328,
-            "non_ws_bytes": 5017,
-            "tokens": 2360,
-            "tokens_per_sloc": 7.2,
-            "max_line_len": 87,
-            "anti_golf_warnings": [],
-            "rank": 32,
-            "sloc_vs_c": 2.562,
-            "color": "#33d19e",
-            "tier": "Native AOT",
-            "ext": "metl",
-            "memory": "Static arena (08/20)",
-            "repo": "https://github.com/ParkerrDev/metal-lang",
             "is_control": false
           }
         ]

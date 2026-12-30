@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compile, parity-check, and time the hbench suite across C, Zig, Rust, D, V, Go, C#, H, and Alien."""
+"""Compile, parity-check, and time the hbench suite across active languages."""
 
 import argparse
 import glob
@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parent.parent
 BENCH_DIR = ROOT / "benchmarks"
 BUILD_DIR = ROOT / "build"
 
-STEADY_LANGS = ("c", "h", "hv", "aln")
+STEADY_LANGS = ("c", "h", "hv")
 
 
 def sample_order(langs: list[str], round_index: int) -> list[str]:
@@ -210,45 +210,10 @@ def main() -> I32
 end
 """
 
-STEADY_ALN_DRIVER = """
-
-(def- hbench-steady-warmup ((i i64) (n i64)) -> i64 !io
-  (if (fx>= i n)
-    0
-    (let ((rc (hbench-steady-entry)))
-      (if (fx= rc 0)
-        (hbench-steady-warmup (fx+ i 1) n)
-        rc))))
-
-(def- hbench-steady-runs ((i i64) (n i64)) -> i64 !io
-  (if (fx>= i n)
-    0
-    (let* ((t0 (sys-time-ns))
-           (rc (hbench-steady-entry))
-           (t1 (sys-time-ns)))
-      (if (fx= rc 0)
-        (let ((_ (print (cat "STEADY_NS=" (str (fx- t1 t0))))))
-          (hbench-steady-runs (fx+ i 1) n))
-        rc))))
-
-(def xa-cli-main () -> i64 !io
-  (let* ((args (sys-argv))
-         (warmup (if (fx> (len args) 1) (int (at args 1)) 1))
-         (runs (if (fx> (len args) 2) (int (at args 2)) 5))
-         (wrc (hbench-steady-warmup 0 warmup)))
-    (if (fx= wrc 0)
-      (hbench-steady-runs 0 runs)
-      wrc)))
-"""
-
-
 def detect_version(cmd: list[str]) -> str:
     try:
         out = subprocess.check_output(cmd, stderr=subprocess.STDOUT, text=True, timeout=10)
-        first = out.strip().splitlines()[0].strip()
-        if "Alien -- " in first:
-            first = first[first.index("Alien -- ") :]
-        return first
+        return out.strip().splitlines()[0].strip()
     except Exception:
         return "unavailable"
 
@@ -507,7 +472,7 @@ def get_lang_specs(cc: str) -> dict[str, dict]:
             "ext": "c",
             "tool": cc,
             "version_cmd": [cc, "--version"],
-            "compile": lambda src, out: [cc, "-O3", "-std=c11", "-pthread", str(src), "-lm", "-o", str(out)],
+            "compile": lambda src, out: [cc, "-O3", "-std=c23", "-pthread", str(src), "-lm", "-o", str(out)],
             "run": lambda src, out: [str(out)],
         },
         "cpp": {
@@ -515,7 +480,7 @@ def get_lang_specs(cc: str) -> dict[str, dict]:
             "ext": "cpp",
             "tool": cxx,
             "version_cmd": [cxx, "--version"],
-            "compile": lambda src, out: [cxx, "-O3", "-std=c++20", "-pthread", str(src), "-lm", "-o", str(out)],
+            "compile": lambda src, out: [cxx, "-O3", "-std=c++26", "-pthread", str(src), "-lm", "-o", str(out)],
             "run": lambda src, out: [str(out)],
         },
         "zig": {
@@ -600,26 +565,6 @@ def get_lang_specs(cc: str) -> dict[str, dict]:
             "tool": "hvc",
             "version_cmd": ["hvc", "--version"],
             "compile": lambda src, out: ["hvc", "build", str(src), "-o", str(out)],
-            "run": lambda src, out: [str(out)],
-        },
-        "aln": {
-            "label": "Alien (alien)",
-            "ext": "aln",
-            "tool": "alien",
-            "version_cmd": ["alien", "--help"],
-            "compile": lambda src, out: ["alien", "--file", str(src), "-O2", "--out-elf", str(out)],
-            "run": lambda src, out: [str(out)],
-        },
-        "metl": {
-            "label": "Metal (metal)",
-            "ext": "metl",
-            "tool": "metal",
-            "version_cmd": ["metal", "--help"],
-            "compile": lambda src, out: (
-                ["metal", "build", str(src), "--io", "--workers", "--opt", "-o", str(out)]
-                if "_mt_" in src.parent.name
-                else ["metal", "build", str(src), "--io", "--opt", "-o", str(out)]
-            ),
             "run": lambda src, out: [str(out)],
         },
         "swt": {
@@ -711,14 +656,6 @@ def get_lang_specs(cc: str) -> dict[str, dict]:
             "compile": build_nim,
             "run": lambda src, out: [str(out)],
         },
-        "lua": {
-            "label": "Lua (lua)",
-            "ext": "lua",
-            "tool": "lua",
-            "version_cmd": ["lua", "-v"],
-            "compile": lambda src, out: ["luac", "-p", str(src)],
-            "run": lambda src, out: ["lua", str(src)],
-        },
         "ts": {
             "label": "TypeScript (node)",
             "ext": "ts",
@@ -777,17 +714,6 @@ def get_lang_specs(cc: str) -> dict[str, dict]:
             "compile": lambda src, out: ["dart", "compile", "exe", str(src), "-o", str(out)],
             "run": lambda src, out: [str(out)],
         },
-        "cr": {
-            "label": "Crystal (crystal)",
-            "ext": "cr",
-            "tool": "crystal",
-            "version_cmd": ["crystal", "--version"],
-            "compile": lambda src, out: [
-                "crystal", "build", "--release", "--no-debug", str(src), "-o", str(out),
-            ],
-            "run": lambda src, out: [str(out)],
-            "env": {"CRYSTAL_WORKERS": "16"},
-        },
         "ex": {
             "label": "Elixir (elixir)",
             "ext": "ex",
@@ -845,11 +771,11 @@ def compile_steady_lang(
         if not drv_path.is_file() or drv_path.read_text(encoding="utf-8") != STEADY_C_DRIVER:
             drv_path.write_text(STEADY_C_DRIVER, encoding="utf-8")
         unit_obj = BUILD_DIR / f"{bname}_c_steady_unit.o"
-        cmd1 = [cc, "-O3", "-std=c11", "-pthread", "-Dmain=hbench_steady_entry", "-c", str(src), "-o", str(unit_obj)]
+        cmd1 = [cc, "-O3", "-std=c23", "-pthread", "-Dmain=hbench_steady_entry", "-c", str(src), "-o", str(unit_obj)]
         p1 = subprocess.run(cmd1, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
         if p1.returncode != 0:
             return False, f"COMPILE FAILED: {' '.join(cmd1)}\n{p1.stdout}{p1.stderr}".strip()
-        cmd2 = [cc, "-O3", "-std=c11", "-pthread", str(unit_obj), str(drv_path), "-lm", "-o", str(out_bin)]
+        cmd2 = [cc, "-O3", "-std=c23", "-pthread", str(unit_obj), str(drv_path), "-lm", "-o", str(out_bin)]
         p2 = subprocess.run(cmd2, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
         if p2.returncode != 0:
             return False, f"COMPILE FAILED: {' '.join(cmd2)}\n{p2.stdout}{p2.stderr}".strip()
@@ -875,7 +801,7 @@ def compile_steady_lang(
         p1 = subprocess.run(cmd1, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
         if p1.returncode != 0:
             return False, f"COMPILE FAILED: {' '.join(cmd1)}\n{p1.stdout}{p1.stderr}".strip()
-        cmd2 = [cc, "-O3", "-std=c11", "-pthread", str(unit_obj), str(drv_path), "-lm", "-o", str(out_bin)]
+        cmd2 = [cc, "-O3", "-std=c23", "-pthread", str(unit_obj), str(drv_path), "-lm", "-o", str(out_bin)]
         p2 = subprocess.run(cmd2, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
         if p2.returncode != 0:
             return False, f"COMPILE FAILED: {' '.join(cmd2)}\n{p2.stdout}{p2.stderr}".strip()
@@ -894,20 +820,6 @@ def compile_steady_lang(
         wrapped_src = BUILD_DIR / f"{bname}_hv_steady.hlv"
         wrapped_src.write_text(STEADY_HV_PRELUDE + replaced + STEADY_HV_DRIVER, encoding="utf-8")
         cmd = ["hvc", "build", str(wrapped_src), "-o", str(out_bin)]
-        proc = subprocess.run(cmd, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
-        if proc.returncode != 0:
-            return False, f"COMPILE FAILED: {' '.join(cmd)}\n{proc.stdout}{proc.stderr}".strip()
-        return True, ""
-
-    if lang == "aln":
-        text = src.read_text(encoding="utf-8")
-        needle = "(def xa-cli-main () -> i64 !io"
-        if needle not in text:
-            return False, f"cannot locate '{needle}' in {src}"
-        replaced = text.replace(needle, "(def- hbench-steady-entry () -> i64 !io", 1)
-        wrapped_src = BUILD_DIR / f"{bname}_aln_steady.aln"
-        wrapped_src.write_text(replaced + STEADY_ALN_DRIVER, encoding="utf-8")
-        cmd = ["alien", "--file", str(wrapped_src), "-O2", "--out-elf", str(out_bin)]
         proc = subprocess.run(cmd, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
         if proc.returncode != 0:
             return False, f"COMPILE FAILED: {' '.join(cmd)}\n{proc.stdout}{proc.stderr}".strip()
@@ -981,8 +893,8 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Run hbench cross-language benchmark suite.")
     parser.add_argument(
         "--langs",
-        default="c,cpp,zig,rs,d,v,go,cs,scala,h,hv,aln,metl,swt,blood,ocaml,rb,php,fire,koru,nim,lua,ts,fs,hs,kt,swift,dart,cr,ex,dew,mach",
-        help="Comma-separated languages (c,cpp,zig,rs,d,v,go,cs,scala,h,hv,aln,metl,swt,blood,ocaml,rb,php,fire,koru,nim,lua,ts,fs,hs,kt,swift,dart,cr,ex,dew,mach)",
+        default="c,cpp,zig,rs,d,v,go,cs,scala,h,hv,swt,blood,ocaml,rb,php,fire,koru,nim,ts,fs,hs,kt,swift,dart,ex,dew,mach",
+        help="Comma-separated languages (c,cpp,zig,rs,d,v,go,cs,scala,h,hv,swt,blood,ocaml,rb,php,fire,koru,nim,ts,fs,hs,kt,swift,dart,ex,dew,mach)",
     )
     parser.add_argument("--cc", default="gcc", help="C compiler binary (default: gcc)")
     parser.add_argument(
@@ -997,7 +909,7 @@ def main() -> int:
     parser.add_argument(
         "--steady",
         action="store_true",
-        help="Run steady-state in-process warmup and timed iterations (supported for: c, h, hv, aln)",
+        help="Run steady-state in-process warmup and timed iterations (supported for: c, h, hv)",
     )
     parser.add_argument("--interleave", dest="interleave", action="store_true", default=True, help="Rotate language order between timed rounds (default)")
     parser.add_argument("--grouped", dest="interleave", action="store_false", help="Run all samples of each language consecutively")

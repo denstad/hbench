@@ -10,7 +10,7 @@ import "std/str" as str
 import "std/time" as time
 import "std/map" as map
 
-const num_langs: Usize = 32
+const num_langs: Usize = 28
 const metric_token: I32 = 0
 const metric_norm_char: I32 = 1
 const metric_raw_char: I32 = 2
@@ -34,8 +34,6 @@ def get_languages() -> Array[LangInfo]
   out.push(LangInfo.new("go", "Go", "Go (go)", "go", "Go/V-like", 0x2DD4BF))
   out.push(LangInfo.new("cs", "C#", "C# (.NET)", "cs", "Managed C-like", 0xC084FC))
   out.push(LangInfo.new("h", "H", "H (hlc)", "hln", "Ruby-syntax AOT", 0xE62429))
-  out.push(LangInfo.new("aln", "Alien", "Alien (alien)", "aln", "Lisp/S-expr AOT", 0x22C55E))
-  out.push(LangInfo.new("metl", "Metal", "Metal (metal)", "metl", "Verified x86-64", 0x94A3B8))
   out.push(LangInfo.new("swt", "Sweat", "Sweat (sweat)", "swt", "Zero-libc Systems", 0xFACC15))
   out.push(LangInfo.new("hv", "HV", "HV (hvc)", "hlv", "Hardened H AOT", 0x00D4A1))
   out.push(LangInfo.new("blood", "Blood", "Blood (blood)", "blood", "Effects/Ownership AOT", 0xA31650))
@@ -47,14 +45,12 @@ def get_languages() -> Array[LangInfo]
   out.push(LangInfo.new("fire", "Fire", "Fire (fire)", "fire", "Verified Functional AOT", 0xF97316))
   out.push(LangInfo.new("koru", "Koru", "Koru (koruc)", "kz", "Event Continuation AOT", 0x14B8A6))
   out.push(LangInfo.new("nim", "Nim", "Nim (nim)", "nim", "Systems AOT", 0xEAB308))
-  out.push(LangInfo.new("lua", "Lua", "Lua (lua)", "lua", "Dynamic Scripting", 0x2C5AA0))
   out.push(LangInfo.new("ts", "TypeScript", "TypeScript (node)", "ts", "Managed JIT", 0x3178C6))
   out.push(LangInfo.new("fs", "F#", "F# (.NET)", "fs", "Managed Functional", 0x30B9DB))
   out.push(LangInfo.new("hs", "Haskell", "Haskell (ghc)", "hs", "Functional AOT", 0x8F6AC8))
   out.push(LangInfo.new("kt", "Kotlin", "Kotlin (kotlinc)", "kt", "JVM OOP/Functional", 0x7F52FF))
   out.push(LangInfo.new("swift", "Swift", "Swift (swiftc)", "swift", "Systems/ARC AOT", 0xF05138))
   out.push(LangInfo.new("dart", "Dart", "Dart (dart)", "dart", "Managed AOT", 0x00B4AB))
-  out.push(LangInfo.new("cr", "Crystal", "Crystal (crystal)", "cr", "Ruby-syntax AOT", 0x776791))
   out.push(LangInfo.new("ex", "Elixir", "Elixir (elixir)", "ex", "BEAM Functional JIT", 0x8847B9))
   out.push(LangInfo.new("dew", "Dewdrop", "Dewdrop (dew)", "dew", "Zero-libc SSA AOT", 0x1B8A4B))
   out.push(LangInfo.new("mach", "Mach", "Mach (mach)", "mach", "Zero-libc Systems AOT", 0xE11D90))

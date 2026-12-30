@@ -30,8 +30,8 @@ import chart as bench_chart  # noqa: E402
 
 DEFAULT_LANGS = [
     "c", "cpp", "zig", "rs", "d", "v", "go", "cs", "scala",
-    "h", "hv", "aln", "metl", "swt", "blood", "ocaml", "rb", "php", "fire", "koru",
-    "nim", "lua", "ts", "fs", "hs", "kt", "swift", "dart", "cr", "ex",
+    "h", "hv", "swt", "blood", "ocaml", "rb", "php", "fire", "koru",
+    "nim", "ts", "fs", "hs", "kt", "swift", "dart", "ex",
     "dew", "mach",
 ]
 
@@ -152,7 +152,7 @@ def main() -> int:
 
             need_build = not args.no_rebuild
             if args.no_rebuild:
-                if lid in ("rb", "php", "lua", "ts"):
+                if lid in ("rb", "php", "ts"):
                     need_build = False
                 elif lid in ("cs", "fs"):
                     need_build = not out_bin.with_suffix(".dll").is_file()
