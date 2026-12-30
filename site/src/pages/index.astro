@@ -1,6 +1,7 @@
 ---
 import Base from "../layouts/Base.astro";
 import LangIcon from "../components/LangIcon.astro";
+import GitHubIconLink from "../components/GitHubIconLink.astro";
 import data from "../data/benchmarks.json";
 
 const { languages, workloads, run } = data;
@@ -148,6 +149,7 @@ const barPct = (ratio: number) => Math.min(100, Math.max(4, (Math.log(Math.max(r
                       <LangIcon id={l.id} size={26} />
                       <span class="lang-name">{l.name}</span>
                     </a>
+                    <GitHubIconLink name={l.name} href={l.repo} />
                     <span class="control-tag" data-control-tag hidden={!l.is_control}>Control</span>
                   </span>
                 </th>

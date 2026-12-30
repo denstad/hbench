@@ -1,6 +1,7 @@
 ---
 import Base from "../../layouts/Base.astro";
 import LangIcon from "../../components/LangIcon.astro";
+import GitHubIconLink from "../../components/GitHubIconLink.astro";
 import data from "../../data/benchmarks.json";
 
 const { memory, run, site } = data;
@@ -107,6 +108,7 @@ const fmtMem = (kib: number) => (kib >= 1024 ? `${(kib / 1024).toFixed(1)} MiB` 
                       <LangIcon id={l.id} size={24} />
                       <span class="lang-name">{l.name}</span>
                     </a>
+                    <GitHubIconLink name={l.name} href={l.repo} />
                     {l.is_control && <span class="control-tag">Control</span>}
                   </span>
                 </th>
