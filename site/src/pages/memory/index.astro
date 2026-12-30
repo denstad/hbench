@@ -1,0 +1,287 @@
+---
+import Base from "../../layouts/Base.astro";
+import LangIcon from "../../components/LangIcon.astro";
+import data from "../../data/benchmarks.json";
+
+const { memory, run, site } = data;
+const memLangs = memory?.languages ?? [];
+const memWorkloads = memory?.workloads ?? [];
+const rssMatrix = (memory?.rss_matrix_kib ?? {}) as Record<string, Record<string, number>>;
+const maxLog = Math.max(...memLangs.map((l) => Math.log(Math.max(l.geomean_vs_c, 0.1) + 1)), 1);
+const barPct = (ratio: number) => Math.min(100, Math.max(4, (Math.log(Math.max(ratio, 0.1) + 1) / maxLog) * 100));
+const fmtMem = (kib: number) => (kib >= 1024 ? `${(kib / 1024).toFixed(1)} MiB` : `${kib} KiB`);
+---
+<Base
+  title="Memory Footprint (Peak RSS) | langbench.org"
+  description="Standardized Peak RSS memory usage benchmark across 20 programming languages and 20 equal workloads. Lower memory usage is better."
+  canonicalPath="/memory/"
+>
+  <main id="main-content" class="page" tabindex="-1">
+    <p class="breadcrumb"><a href="/">langbench.org</a> / Memory Footprint</p>
+
+    <section class="hero" aria-labelledby="memory-title">
+      <div class="hero-top">
+        <div>
+          <h1 id="memory-title">Memory Footprint (Peak RSS)</h1>
+          <p class="hero-sub">
+            Standardized kernel-reported <strong>Peak Resident Set Size (Peak RSS)</strong> across all {memLangs.length} languages and {memWorkloads.length} equal workloads on an <strong>AMD Ryzen 9 7950X on Linux (x86_64)</strong>, anchored to <strong>C (gcc -O3) = 1.000x (100.0)</strong>. <strong>Lower memory usage is better.</strong>
+          </p>
+        </div>
+        <span class="meta-count mono" id="mem-summary">{memLangs.length} languages · All 20 (equal weight) · lower Peak RSS is better</span>
+      </div>
+
+      <div class="spec-strip" role="region" aria-label="Memory benchmark environment">
+        <span class="spec-item"><strong>Build</strong> <span class="mono">{run.build_id}</span></span>
+        <span class="spec-sep" aria-hidden="true">·</span>
+        <span class="spec-item"><strong>Metric</strong> <span class="mono">Linux os.wait4() ru_maxrss (Peak RSS)</span></span>
+        <span class="spec-sep" aria-hidden="true">·</span>
+        <span class="spec-item"><strong>Control</strong> <span class="mono">C (gcc -O3) = 1.000x (Score 100.0)</span></span>
+        <span class="spec-sep" aria-hidden="true">·</span>
+        <span class="spec-item"><strong>Samples</strong> <span class="mono">{memory?.runs_per_cell ?? 3} interleaved runs/cell ({memory?.total_samples?.toLocaleString() ?? 0} total)</span></span>
+      </div>
+    </section>
+
+    <section class="panel" id="memory-rankings" aria-label="Memory footprint rankings">
+      <div class="panel-toolbar">
+        <div class="scope-tabs" id="mem-scope-tabs" role="group" aria-label="Memory ranking view">
+          <button type="button" class="tab-btn" data-scope="geomean_vs_c" aria-pressed="true">All 20</button>
+          <button type="button" class="tab-btn" data-scope="small_vs_c" aria-pressed="false">Small Baseline (4)</button>
+          <button type="button" class="tab-btn" data-scope="heavy_vs_c" aria-pressed="false">Heavy Memory (9)</button>
+          <button type="button" class="tab-btn" data-scope="st_vs_c" aria-pressed="false">ST (15)</button>
+          <button type="button" class="tab-btn" data-scope="mt_vs_c" aria-pressed="false">MT (5)</button>
+        </div>
+
+        <div class="toolbar-right">
+          <div class="control-group">
+            <label for="mem-tier-select">Tier</label>
+            <select id="mem-tier-select">
+              <option value="all">All Tiers</option>
+              <option value="Native AOT">Native AOT</option>
+              <option value="Managed / JIT">Managed / JIT</option>
+              <option value="Scripting">Scripting</option>
+            </select>
+          </div>
+
+          <search class="search-box">
+            <label for="mem-search" class="visually-hidden">Filter languages</label>
+            <input id="mem-search" type="search" placeholder="Filter language...">
+          </search>
+        </div>
+      </div>
+
+      <div tabindex="0" role="region" aria-labelledby="mem-caption" class="table-wrapper">
+        <table id="mem-table" class="data-table">
+          <caption id="mem-caption" class="visually-hidden">Standardized Peak RSS memory footprint rankings relative to C control (lower is better)</caption>
+          <thead>
+            <tr>
+              <th scope="col">#</th>
+              <th scope="col">Language</th>
+              <th scope="col" class="num">Score (C=100)</th>
+              <th scope="col">Peak RSS vs C (Lower = Less RAM)</th>
+              <th scope="col" class="num">Median RSS</th>
+              <th scope="col" class="num">Peak Workload</th>
+              <th scope="col" class="num">Lowest Wins</th>
+              <th scope="col">Memory Model</th>
+            </tr>
+          </thead>
+          <tbody id="mem-tbody">
+            {memLangs.map((l) => (
+              <tr
+                class={l.is_control ? "control-row" : undefined}
+                data-lang-id={l.id}
+                data-tier={l.tier}
+                data-search={`${l.name} ${l.id} ${l.tier} ${l.memory}`.toLowerCase()}
+                data-geomean_vs_c={l.geomean_vs_c}
+                data-small_vs_c={l.small_vs_c}
+                data-heavy_vs_c={l.heavy_vs_c}
+                data-st_vs_c={l.st_vs_c}
+                data-mt_vs_c={l.mt_vs_c}
+                data-median_rss_kib={l.median_rss_kib}
+              >
+                <td class="rank-cell">
+                  <span class="rank-badge" data-cell="rank" data-rank={l.rank_vs_c}>{l.rank_vs_c}</span>
+                </td>
+                <th scope="row">
+                  <span class="lang-cell">
+                    <a class="lang-link" href={`/languages/${l.id}/`}>
+                      <LangIcon id={l.id} size={24} />
+                      <span class="lang-name">{l.name}</span>
+                    </a>
+                    {l.is_control && <span class="control-tag">Control</span>}
+                  </span>
+                </th>
+                <td class="num score-val" data-cell="score">{l.score_c100.toFixed(1)}</td>
+                <td data-cell="ratio">
+                  <div class="bar-cell">
+                    <span class={`bar-val${l.is_control ? " is-baseline" : ""}`} data-val="ratio">{l.geomean_vs_c.toFixed(3)}x</span>
+                    <span class="bar-track" aria-hidden="true">
+                      <span class="bar-fill" data-bar="ratio" style={`width:${barPct(l.geomean_vs_c).toFixed(1)}%;background:${l.color}`}></span>
+                    </span>
+                  </div>
+                </td>
+                <td class="num mono">{fmtMem(l.median_rss_kib)}</td>
+                <td class="num mono">{fmtMem(l.max_rss_kib)}</td>
+                <td class="num mono">{l.lowest_in_row}</td>
+                <td><span class="tier-pill">{l.memory}</span></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <div class="panel-foot">
+        <p>Lower Peak RSS ratio / higher score means less resident memory used. Every measured run verified exact <code>RESULT=</code> checksum parity.</p>
+        <p><a href="/api/memory">GET /api/memory</a> · <a href="/methodology/">Methodology</a></p>
+      </div>
+    </section>
+
+    <section class="section" id="memory-matrix" aria-labelledby="mem-matrix-heading">
+      <div class="section-head">
+        <div>
+          <h2 id="mem-matrix-heading">Full {memWorkloads.length} × {memLangs.length} Peak RSS Matrix</h2>
+          <p class="section-desc">Median Peak RSS across {memory?.runs_per_cell ?? 3} interleaved runs. Lowest-memory language per workload is highlighted.</p>
+        </div>
+        <div class="scope-tabs" role="group" aria-label="Memory matrix units">
+          <button type="button" class="tab-btn" id="mem-unit-mib" aria-pressed="true">MiB / KiB</button>
+          <button type="button" class="tab-btn" id="mem-unit-ratio" aria-pressed="false">Ratio vs C (x)</button>
+        </div>
+      </div>
+
+      <div tabindex="0" role="region" aria-labelledby="mem-matrix-caption" class="table-wrapper matrix-wrapper">
+        <table class="data-table matrix-table">
+          <caption id="mem-matrix-caption" class="visually-hidden">Complete 20 workloads by 20 languages Peak RSS matrix</caption>
+          <thead>
+            <tr>
+              <th scope="col">Workload</th>
+              {memLangs.map((l) => (
+                <th scope="col" class="num">
+                  <a class="lang-link" href={`/languages/${l.id}/`}>
+                    <LangIcon id={l.id} size={18} />
+                    <span class="lang-name">{l.name}</span>
+                  </a>
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody id="mem-matrix-tbody">
+            {memWorkloads.map((w) => (
+              <tr>
+                <th scope="row" class="mono">
+                  <a href={`/workloads/${w.id}/`}>{w.id}</a>
+                </th>
+                {memLangs.map((l) => {
+                  const kib = rssMatrix[w.id]?.[l.id] ?? 0;
+                  const ratio = kib / Math.max(1, w.c_kib);
+                  const isBest = l.id === w.lowest_lang_id;
+                  return (
+                    <td
+                      class={`num${isBest ? " best-cell" : ""}`}
+                      data-mem-cell="1"
+                      data-fmt={fmtMem(kib)}
+                      data-ratio={`${ratio.toFixed(2)}x`}
+                    >
+                      {fmtMem(kib)}
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <p class="site-disclaimer" role="note">
+      <strong>Disclaimer:</strong> Synthetic microbenchmark Peak RSS reflects fixed kernels, default runtime GC/VM settings, and Linux <code>wait4()</code> <code>ru_maxrss</code> accounting (which reports the maximum resident set size across a process and waited child processes). Real-world memory usage varies by workload, allocator tuning, and GC configuration.
+    </p>
+  </main>
+
+  <script is:inline>
+    (() => {
+      const tbody = document.getElementById("mem-tbody");
+      const scopeTabs = document.getElementById("mem-scope-tabs");
+      const tierSelect = document.getElementById("mem-tier-select");
+      const searchInput = document.getElementById("mem-search");
+      const summaryEl = document.getElementById("mem-summary");
+      if (tbody) {
+        const rows = Array.from(tbody.rows);
+        const scopeLabels = {
+          geomean_vs_c: "All 20 (equal weight)",
+          small_vs_c: "Small Baseline (4)",
+          heavy_vs_c: "Heavy Memory (9)",
+          st_vs_c: "ST (15)",
+          mt_vs_c: "MT (5)",
+        };
+        let scope = "geomean_vs_c";
+
+        function refresh() {
+          const tier = tierSelect?.value || "all";
+          const q = (searchInput?.value || "").trim().toLowerCase();
+          const ratios = rows.map((r) => Number(r.dataset[scope] || 1));
+          const maxLog = Math.max(...ratios.map((v) => Math.log(Math.max(v, 0.1) + 1)), 1);
+
+          const sorted = [...rows].sort((a, b) => {
+            const va = Number(a.dataset[scope] || 1);
+            const vb = Number(b.dataset[scope] || 1);
+            if (va !== vb) return va - vb;
+            return Number(a.dataset.median_rss_kib || 0) - Number(b.dataset.median_rss_kib || 0);
+          });
+
+          let visible = 0;
+          sorted.forEach((row, idx) => {
+            const val = Number(row.dataset[scope] || 1);
+            const rank = idx + 1;
+            const rankEl = row.querySelector('[data-cell="rank"]');
+            if (rankEl) {
+              rankEl.textContent = String(rank);
+              rankEl.dataset.rank = String(rank);
+            }
+            const scoreEl = row.querySelector('[data-cell="score"]');
+            if (scoreEl) scoreEl.textContent = (100.0 / val).toFixed(1);
+            const valEl = row.querySelector('[data-val="ratio"]');
+            if (valEl) valEl.textContent = `${val.toFixed(3)}x`;
+            const barEl = row.querySelector('[data-bar="ratio"]');
+            if (barEl) {
+              const pct = Math.min(100, Math.max(4, (Math.log(Math.max(val, 0.1) + 1) / maxLog) * 100));
+              barEl.style.width = `${pct.toFixed(1)}%`;
+            }
+            const matchTier = tier === "all" || row.dataset.tier === tier;
+            const matchSearch = !q || (row.dataset.search || "").includes(q);
+            row.hidden = !(matchTier && matchSearch);
+            if (!row.hidden) visible += 1;
+            tbody.appendChild(row);
+          });
+
+          if (summaryEl) {
+            summaryEl.textContent = `${visible} of ${rows.length} languages · ${scopeLabels[scope]} · lower Peak RSS is better`;
+          }
+        }
+
+        scopeTabs?.querySelectorAll("button[data-scope]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            scope = btn.dataset.scope || "geomean_vs_c";
+            scopeTabs.querySelectorAll("button[data-scope]").forEach((b) =>
+              b.setAttribute("aria-pressed", b === btn ? "true" : "false")
+            );
+            refresh();
+          });
+        });
+        tierSelect?.addEventListener("change", refresh);
+        searchInput?.addEventListener("input", refresh);
+      }
+
+      const mibBtn = document.getElementById("mem-unit-mib");
+      const ratioBtn = document.getElementById("mem-unit-ratio");
+      const cells = document.querySelectorAll('#mem-matrix-tbody td[data-mem-cell="1"]');
+      if (mibBtn && ratioBtn && cells.length) {
+        const setMode = (mode) => {
+          mibBtn.setAttribute("aria-pressed", mode === "fmt" ? "true" : "false");
+          ratioBtn.setAttribute("aria-pressed", mode === "ratio" ? "true" : "false");
+          for (const c of cells) c.textContent = mode === "fmt" ? c.dataset.fmt : c.dataset.ratio;
+        };
+        mibBtn.addEventListener("click", () => setMode("fmt"));
+        ratioBtn.addEventListener("click", () => setMode("ratio"));
+      }
+    })();
+  </script>
+</Base>

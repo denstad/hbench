@@ -1,0 +1,170 @@
+;; Service log analyzer and JSON report generator (Alien)
+
+(def- is-ws ((c i64)) -> bool
+  (or (fx= c 32) (or (fx= c 9) (or (fx= c 13) (fx= c 10)))))
+
+(def- trim-left ((s str) (i i64) (n i64)) -> i64
+  (if (or (fx>= i n) (not (is-ws (char-code-at s i))))
+    i
+    (trim-left s (fx+ i 1) n)))
+
+(def- trim-right ((s str) (j i64) (lo i64)) -> i64
+  (if (or (fx<= j lo) (not (is-ws (char-code-at s (fx- j 1)))))
+    j
+    (trim-right s (fx- j 1) lo)))
+
+(def- trim-str ((s str)) -> str
+  (let* ((n (len s))
+         (a (trim-left s 0 n))
+         (b (trim-right s n a)))
+    (substring s a b)))
+
+(def- split-csv-loop ((s str) (i i64) (start i64) (n i64) (acc any)) -> any
+  (if (fx> i n)
+    (reverse acc)
+    (if (or (fx= i n) (fx= (char-code-at s i) 44))
+      (split-csv-loop s (fx+ i 1) (fx+ i 1) n (cons (substring s start i) acc))
+      (split-csv-loop s (fx+ i 1) start n acc))))
+
+(def- split-csv ((s str)) -> any
+  (split-csv-loop s 0 0 (len s) nil))
+
+(def- parse-u64-loop ((s str) (i i64) (n i64) (acc i64)) -> i64
+  (if (fx>= i n)
+    acc
+    (let ((c (char-code-at s i)))
+      (if (and (fx>= c 48) (fx<= c 57))
+        (parse-u64-loop s (fx+ i 1) n (fx+ (fx* acc 10) (fx- c 48)))
+        -1))))
+
+(def- parse-u64 ((s str)) -> i64
+  (let ((n (len s)))
+    (if (fx= n 0) -1 (parse-u64-loop s 0 n 0))))
+
+(def- insert-i64 ((x i64) (xs any)) -> any
+  (if (null xs)
+    (cons x nil)
+    (let ((h (car xs)))
+      (if (fx<= x h)
+        (cons x xs)
+        (cons h (insert-i64 x (cdr xs)))))))
+
+(def- sort-i64 ((xs any)) -> any
+  (if (null xs)
+    nil
+    (insert-i64 (car xs) (sort-i64 (cdr xs)))))
+
+(def- sum-i64 ((xs any) (acc i64)) -> i64
+  (if (null xs) acc (sum-i64 (cdr xs) (fx+ acc (car xs)))))
+
+(def- list-len ((xs any) (acc i64)) -> i64
+  (if (null xs) acc (list-len (cdr xs) (fx+ acc 1))))
+
+(def- str-cmp-loop ((a str) (b str) (i i64) (n i64)) -> i64
+  (if (fx>= i n)
+    (if (fx< (len a) (len b)) -1 (if (fx> (len a) (len b)) 1 0))
+    (let ((ca (char-code-at a i))
+          (cb (char-code-at b i)))
+      (if (fx< ca cb) -1 (if (fx> ca cb) 1 (str-cmp-loop a b (fx+ i 1) n))))))
+
+(def- str-lt ((a str) (b str)) -> bool
+  (let ((m (if (fx< (len a) (len b)) (len a) (len b))))
+    (fx< (str-cmp-loop a b 0 m) 0)))
+
+;; Row layout: (list service count errors bytes min_ms avg_ms p95_ms max_ms)
+(def- row-before ((a any) (b any)) -> bool
+  (let ((ea (nth 2 a)) (eb (nth 2 b))
+        (pa (nth 6 a)) (pb (nth 6 b)))
+    (if (not (fx= ea eb))
+      (fx> ea eb)
+      (if (not (fx= pa pb))
+        (fx> pa pb)
+        (str-lt (nth 0 a) (nth 0 b))))))
+
+(def- insert-row ((r any) (rs any)) -> any
+  (if (null rs)
+    (cons r nil)
+    (if (row-before r (car rs))
+      (cons r rs)
+      (cons (car rs) (insert-row r (cdr rs))))))
+
+(def- sort-rows ((rs any)) -> any
+  (if (null rs) nil (insert-row (car rs) (sort-rows (cdr rs)))))
+
+(def- build-rows ((ks any) (groups any) (acc any)) -> any
+  (if (null ks)
+    acc
+    (let* ((name (car ks))
+           (g (get groups name))
+           (errs (nth 0 g))
+           (nbytes (nth 1 g))
+           (lats (sort-i64 (nth 2 g)))
+           (cnt (list-len lats 0))
+           (sum (sum-i64 lats 0))
+           (raw-idx (fx- (fx/ (fx+ (fx* 95 cnt) 99) 100) 1))
+           (idx (if (fx< raw-idx 0) 0 (if (fx>= raw-idx cnt) (fx- cnt 1) raw-idx)))
+           (row (list name cnt errs nbytes (nth 0 lats) (fx/ sum cnt)
+                      (nth idx lats) (nth (fx- cnt 1) lats))))
+      (build-rows (cdr ks) groups (cons row acc)))))
+
+(def- fmt-row ((r any)) -> str
+  (cat "{\"service\":\"" (nth 0 r)
+       "\",\"count\":" (str (nth 1 r))
+       ",\"errors\":" (str (nth 2 r))
+       ",\"bytes\":" (str (nth 3 r))
+       ",\"min_ms\":" (str (nth 4 r))
+       ",\"avg_ms\":" (str (nth 5 r))
+       ",\"p95_ms\":" (str (nth 6 r))
+       ",\"max_ms\":" (str (nth 7 r)) "}"))
+
+(def- fmt-rows ((rs any) (acc any)) -> any
+  (if (null rs)
+    (reverse acc)
+    (fmt-rows (cdr rs) (cons (fmt-row (car rs)) acc))))
+
+(def- process-lines ((header-seen any) (matched i64) (filtered i64)
+                     (malformed i64) (groups any)) -> any !io
+  (let ((raw (read-line)))
+    (if (null raw)
+      (list matched filtered malformed groups)
+      (let ((line (trim-str raw)))
+        (if (or (fx= (len line) 0) (fx= (char-code-at line 0) 35))
+          (process-lines header-seen matched filtered malformed groups)
+          (if (and (not header-seen) (equal line "ts,env,service,path,status,latency_ms,bytes"))
+            (process-lines t matched filtered malformed groups)
+            (let ((parts (split-csv line)))
+              (if (not (fx= (list-len parts 0) 7))
+                (process-lines header-seen matched filtered (fx+ malformed 1) groups)
+                (let* ((ts (parse-u64 (nth 0 parts)))
+                       (env (nth 1 parts))
+                       (svc (nth 2 parts))
+                       (path (nth 3 parts))
+                       (status (parse-u64 (nth 4 parts)))
+                       (lat (parse-u64 (nth 5 parts)))
+                       (nbytes (parse-u64 (nth 6 parts))))
+                  (if (or (fx< ts 0) (fx= (len env) 0) (fx= (len svc) 0) (fx= (len path) 0)
+                          (fx< status 100) (fx> status 599) (fx< lat 0) (fx< nbytes 0))
+                    (process-lines header-seen matched filtered (fx+ malformed 1) groups)
+                    (if (or (not (equal env "prod")) (equal path "/health"))
+                      (process-lines header-seen matched (fx+ filtered 1) malformed groups)
+                      (let* ((cur (get groups svc))
+                             (old-err (if (null cur) 0 (nth 0 cur)))
+                             (old-byt (if (null cur) 0 (nth 1 cur)))
+                             (old-lats (if (null cur) nil (nth 2 cur)))
+                             (new-err (if (fx>= status 500) (fx+ old-err 1) old-err))
+                             (ng (put groups svc (list new-err (fx+ old-byt nbytes) (cons lat old-lats)))))
+                        (process-lines header-seen (fx+ matched 1) filtered malformed ng)))))))))))))
+
+(def xa-cli-main () -> i64 !io
+  (let* ((st (process-lines nil 0 0 0 (make-map)))
+         (matched (nth 0 st))
+         (filtered (nth 1 st))
+         (malformed (nth 2 st))
+         (groups (nth 3 st))
+         (rows (sort-rows (build-rows (map-keys groups) groups nil)))
+         (svc-json (string-join (fmt-rows rows nil) ",")))
+    (print (cat "RESULT={\"matched\":" (str matched)
+                ",\"filtered\":" (str filtered)
+                ",\"malformed\":" (str malformed)
+                ",\"services\":[" svc-json "]}"))
+    0))

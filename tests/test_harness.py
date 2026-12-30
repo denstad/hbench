@@ -588,6 +588,59 @@ class TestHbenchHarness(unittest.TestCase):
             )
             self.assertIn("Total: 20 benchmarks", lst.stdout)
 
+    def test_workloads_json_and_powershell_installer(self) -> None:
+        workloads = json.loads((ROOT / "benchmarks" / "workloads.json").read_text(encoding="utf-8"))
+        expected = json.loads((ROOT / "benchmarks" / "expected.json").read_text(encoding="utf-8"))
+        self.assertEqual([w["id"] for w in workloads], sorted(expected.keys()))
+        ps1 = SCRIPTS_DIR / "install.ps1"
+        self.assertTrue(ps1.is_file())
+        ps_text = ps1.read_text(encoding="utf-8")
+        self.assertIn("hlbench.exe", ps_text)
+        self.assertIn("hlbench-gui.exe", ps_text)
+
+    def test_conciseness_and_memory_harnesses(self) -> None:
+        sys.path.insert(0, str(SCRIPTS_DIR))
+        import conciseness as conc
+
+        # Comment stripping must preserve string literals containing comment tokens
+        c_sample = '/* block */\nint x = 1; // trailing\nconst char *s = "a // b # c";\n\n'
+        stripped = conc.strip_comments(c_sample, "c")
+        self.assertNotIn("block", stripped)
+        self.assertNotIn("trailing", stripped)
+        self.assertIn('"a // b # c"', stripped)
+
+        proc = subprocess.run(
+            [sys.executable, str(SCRIPTS_DIR / "conciseness.py"), "--langs", "c,h", "--check-only"],
+            cwd=ROOT,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stdout + "\n" + proc.stderr)
+        self.assertIn("PASS", proc.stdout)
+
+        mproc = subprocess.run(
+            [
+                sys.executable,
+                str(SCRIPTS_DIR / "memory_bench.py"),
+                "--langs",
+                "c,h",
+                "--only",
+                "01_sieve",
+                "--runs",
+                "1",
+                "--no-rebuild",
+            ],
+            cwd=ROOT,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(mproc.returncode, 0, mproc.stdout + "\n" + mproc.stderr)
+        self.assertIn("Peak RSS Memory Footprint Ranking", mproc.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

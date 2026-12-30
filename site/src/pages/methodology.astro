@@ -143,7 +143,45 @@ const { languages, workloads, run, caveats, steady, site } = data;
     <section class="section">
       <div class="section-head">
         <div>
-          <h2>4. Exact Toolchains ({languages.length} Languages)</h2>
+          <h2>4. Standardized Memory Footprint Benchmark (Peak RSS)</h2>
+          <p class="section-desc">Lower memory usage is better. Every language runs the same 20 equal workloads with exact <code>RESULT=</code> parity.</p>
+        </div>
+      </div>
+
+      <div class="formula-box">
+        <div>mem_ratio(L, w) = median_3_rss_kib(L, w) / median_3_rss_kib(C, w)</div>
+        <div>All-20 Memory Ratio(L) = exp( (1/20) * sum_{"{w=1..20}"} ln(mem_ratio(L, w)) )</div>
+        <div>Memory Score(L) = 100.0 / Memory Ratio(L) &nbsp;&nbsp;[C = 1.000x = 100.0; lower ratio / higher score uses less RAM]</div>
+      </div>
+
+      <ul class="caveats-list" style="margin-block-start:18px">
+        <li><strong>Exact kernel Peak RSS:</strong> Launched through a minimal native <code>vfork()</code> + <code>execvp()</code> + <code>wait4()</code> probe (preventing Python <code>fork()</code> <code>hiwater_rss</code> inheritance) and measured via kernel <code>ru_maxrss</code> (in KiB on Linux) across 3 interleaved runs per cell (1,200 Peak RSS samples total).</li>
+        <li><strong>Identical binaries &amp; parity:</strong> Every language uses the exact same release flags and binaries as the timing suite (including <code>hlc -O3 --no-gc</code> for H) and must match <code>benchmarks/expected.json</code> on every measured run.</li>
+        <li><strong>Transparent scope views:</strong> <a href="/memory/">Memory rankings</a> can be filtered across <code>All 20</code>, <code>Small Baseline</code> (exposing runtime/VM base overhead), <code>Heavy Memory</code> (large buffers, hash tables, graphs, and heap churn), <code>ST (15)</code>, and <code>MT (5)</code>.</li>
+        <li><strong>Process-tree caveat:</strong> On Linux, <code>wait4()</code> <code>ru_maxrss</code> reports the maximum resident set size of the process and any waited child processes (such as HV's Broker/Target pair or Ruby's forked workers), not the sum of concurrent children.</li>
+      </ul>
+    </section>
+
+    <section class="section">
+      <div class="section-head">
+        <div>
+          <h2>5. Equal-Program Code Conciseness Test (SLOC, Bytes &amp; Tokens)</h2>
+          <p class="section-desc">How much code each language takes to build the exact same practical program cleanly and correctly.</p>
+        </div>
+      </div>
+
+      <ul class="caveats-list">
+        <li><strong>Equal practical program (<code>conciseness/01_log_report</code>):</strong> Every language reads the same 309-line CSV access log (<code>input.csv</code>) from <code>stdin</code>, ignores blanks and <code>#</code> comments, rejects 14 malformed rows, filters non-<code>prod</code> and <code>/health</code> traffic, computes per-service stats including sorted nearest-rank P95 latency, multi-key sorts services, and outputs exact byte-for-byte compact JSON matching <code>expected.txt</code>.</li>
+        <li><strong>No golfing or external packages:</strong> Ports follow normal idiomatic formatting (standard formatter style, no semicolon packing) and use only the language and its standard library. The harness checks line lengths (&le; 140 chars) and reports anti-golf warnings automatically.</li>
+        <li><strong>Three complementary metrics:</strong> Primary rank is <strong>SLOC</strong> (non-blank lines after language-aware comment stripping), shown alongside <strong>Non-WS Bytes</strong> (removes brace-placement differences) and <strong>Lexical Tokens</strong> (removes identifier-length differences), plus raw line counts.</li>
+        <li><strong>Kept separate from speed rankings:</strong> <a href="/conciseness/">Conciseness rankings</a> judge correctness and code size only. H compiles with standard <code>hlc -O2</code> (idiomatic stdlib) for conciseness, while all speed and memory benchmarks strictly use <code>hlc -O3 --no-gc</code>.</li>
+      </ul>
+    </section>
+
+    <section class="section">
+      <div class="section-head">
+        <div>
+          <h2>6. Exact Toolchains ({languages.length} Languages)</h2>
           <p class="section-desc">Compiler versions, build flags, and memory notes recorded during Pass 1.</p>
         </div>
       </div>
@@ -191,6 +229,14 @@ const { languages, workloads, run, caveats, steady, site } = data;
         <div class="api-item">
           <a href="/api/workloads" class="mono">GET /api/workloads</a>
           <p>All {workloads.length} workloads with stress areas, fastest times, and expected checksums.</p>
+        </div>
+        <div class="api-item">
+          <a href="/api/memory" class="mono">GET /api/memory</a>
+          <p>Standardized Peak RSS (KiB) rankings and 20×20 memory matrix (lower is better).</p>
+        </div>
+        <div class="api-item">
+          <a href="/api/conciseness" class="mono">GET /api/conciseness</a>
+          <p>Equal-program SLOC, non-whitespace bytes, lexical tokens, and parity status across languages.</p>
         </div>
         <div class="api-item">
           <code class="mono">POST /api/verify-parity</code>

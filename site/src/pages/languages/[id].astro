@@ -11,9 +11,13 @@ export function getStaticPaths() {
 }
 
 const { lang } = Astro.props;
-const { workloads, matrix_ms, pass_medians_ms, run, site } = data;
+const { workloads, matrix_ms, pass_medians_ms, run, site, memory, conciseness } = data;
 const matrix = matrix_ms as Record<string, Record<string, number>>;
 const passMeds = pass_medians_ms as Record<string, Record<string, number[]>>;
+const rssMatrix = (memory?.rss_matrix_kib ?? {}) as Record<string, Record<string, number>>;
+const memEntry = memory?.languages?.find((m) => m.id === lang.id);
+const concEntry = conciseness?.tasks?.[0]?.entries?.find((c) => c.id === lang.id);
+const fmtMem = (kib: number) => (kib >= 1024 ? `${(kib / 1024).toFixed(1)} MiB` : `${kib} KiB`);
 ---
 <Base
   title={`${lang.name} | langbench.org`}
@@ -75,6 +79,18 @@ const passMeds = pass_medians_ms as Record<string, Record<string, number[]>>;
           <dt>Memory Model</dt>
           <dd>{lang.memory}</dd>
         </div>
+        {memEntry && (
+          <div>
+            <dt>Peak RSS Rank (<a href="/memory/">Memory</a>)</dt>
+            <dd class="mono">#{memEntry.rank_vs_c} · Score {memEntry.score_c100.toFixed(1)} ({memEntry.geomean_vs_c.toFixed(3)}x vs C · med {fmtMem(memEntry.median_rss_kib)})</dd>
+          </div>
+        )}
+        {concEntry && (
+          <div>
+            <dt>Code Conciseness (<a href="/conciseness/">SLOC</a>)</dt>
+            <dd class="mono">#{concEntry.rank} · {concEntry.sloc} SLOC ({concEntry.sloc_vs_c?.toFixed(2)}x vs C · {concEntry.tokens} tokens)</dd>
+          </div>
+        )}
       </dl>
     </section>
 
@@ -97,6 +113,7 @@ const passMeds = pass_medians_ms as Record<string, Record<string, number[]>>;
               <th scope="col" class="num">Pass 1</th>
               <th scope="col" class="num">Pass 2</th>
               <th scope="col" class="num">Pass 3</th>
+              <th scope="col" class="num">Peak RSS</th>
               <th scope="col">Source</th>
             </tr>
           </thead>
@@ -105,6 +122,7 @@ const passMeds = pass_medians_ms as Record<string, Record<string, number[]>>;
               const ms = matrix[w.id][lang.id];
               const cMs = matrix[w.id]["c"];
               const pm = passMeds[w.id][lang.id];
+              const rssKib = rssMatrix[w.id]?.[lang.id];
               const isBest = w.fastest_lang_id === lang.id;
               return (
                 <tr>
@@ -117,6 +135,7 @@ const passMeds = pass_medians_ms as Record<string, Record<string, number[]>>;
                   <td class="num muted">{pm[0].toFixed(2)}</td>
                   <td class="num muted">{pm[1].toFixed(2)}</td>
                   <td class="num muted">{pm[2].toFixed(2)}</td>
+                  <td class="num mono">{rssKib != null ? fmtMem(rssKib) : "—"}</td>
                   <td>
                     <a
                       class="mono"

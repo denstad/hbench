@@ -1,0 +1,133 @@
+-- Service log analyzer and JSON report generator
+
+def trimStart(s: Bytes): u64 := {
+  let i := 0;
+  while i < len(s) && isSpace(s[i]) { i += 1; }
+  i
+}
+
+def trimEnd(s: Bytes, a: u64): u64 := {
+  let j := len(s);
+  while j > a && isSpace(at(s, j - 1)) { j -= 1; }
+  j
+}
+
+def main(): u64 uses [Io] := {
+  let input := readStdin();
+  let headerSeen := false;
+  let matched := 0;
+  let filtered := 0;
+  let malformed := 0;
+
+  let svcs := byteBuf(0);
+  let errMap := byteBuf(0);
+  let byteMap := byteBuf(0);
+  let sumMap := byteBuf(0);
+  let cntMap := byteBuf(0);
+  let allLats := byteBuf(0);
+
+  for raw in lines(input) {
+    let a := min(trimStart(raw), len(raw));
+    let b := min(trimEnd(raw, a), len(raw));
+    if a >= b { continue; }
+    let line := raw[a..b];
+    if at(line, 0) = '#' { continue; }
+    if !headerSeen && equal(line, "ts,env,service,path,status,latency_ms,bytes") {
+      headerSeen := true;
+      continue;
+    }
+
+    let nf := 0;
+    for _ in split(line, ',') { nf += 1; }
+    if nf != 7 {
+      malformed += 1;
+      continue;
+    }
+
+    let fTs, fEnv, fSvc, fPath, fSt, fLat, fByt := split(line, ',');
+    let inv := 0xffffffffffffffff;
+    let ts := try parseNumber(fTs) catch _ then inv;
+    let status := try parseNumber(fSt) catch _ then inv;
+    let lat := try parseNumber(fLat) catch _ then inv;
+    let nbytes := try parseNumber(fByt) catch _ then inv;
+    if ts = inv || status = inv || lat = inv || nbytes = inv ||
+       len(fEnv) = 0 || len(fSvc) = 0 || len(fPath) = 0 || status < 100 || status > 599 {
+      malformed += 1;
+      continue;
+    }
+    if !equal(fEnv, "prod") || equal(fPath, "/health") {
+      filtered += 1;
+      continue;
+    }
+
+    matched += 1;
+    svcs := mapNew(svcs, fSvc);
+    let sid := mapGet(svcs, fSvc);
+    cntMap := mapAdd(cntMap, fSvc, 1);
+    if status >= 500 { errMap := mapAdd(errMap, fSvc, 1); }
+    byteMap := mapAdd(byteMap, fSvc, nbytes);
+    sumMap := mapAdd(sumMap, fSvc, lat);
+    allLats := push64(push64(allLats, sid), lat);
+  }
+
+  let keys := mapByKey(svcs);
+  let rows := byteBuf(0);
+  let stats := byteBuf(0);
+  let rankIdx := 0;
+
+  for e in items(keys) {
+    let name := svcs[mapKey(svcs, e)..mapKeyEnd(svcs, e)];
+    let sid := mapValue(svcs, e);
+    let cnt := mapGet(cntMap, name);
+    let errs := mapGet(errMap, name);
+    let nbytes := mapGet(byteMap, name);
+    let sumLat := mapGet(sumMap, name);
+
+    let lats := byteBuf(0);
+    let totalPairs := count(allLats) / 2;
+    for i in 0..totalPairs {
+      if item(allLats, i * 2) = sid {
+        lats := push64(lats, item(allLats, i * 2 + 1));
+      }
+    }
+    lats := sort(lats);
+    let minMs := item(lats, 0);
+    let maxMs := if cnt > 0 then item(lats, cnt - 1) else 0;
+    let avgMs := if cnt > 0 then sumLat / cnt else 0;
+    let pidx := if cnt > 0 && cnt < 1000000000 then (95 * cnt + 99) / 100 - 1 else 0;
+    if cnt > 0 && pidx >= cnt { pidx := cnt - 1; }
+    let p95Ms := item(lats, pidx);
+
+    rows := push64(rows, 0xffffffffffffffff - errs);
+    rows := push64(rows, 0xffffffffffffffff - p95Ms);
+    rows := push64(rows, rankIdx);
+    rows := push64(rows, e);
+
+    stats := push64(stats, cnt);
+    stats := push64(stats, errs);
+    stats := push64(stats, nbytes);
+    stats := push64(stats, minMs);
+    stats := push64(stats, avgMs);
+    stats := push64(stats, p95Ms);
+    stats := push64(stats, maxMs);
+    rankIdx += 1;
+  }
+
+  rows := sortRows(rows, 4);
+  let nsvcs := count(rows) / 4;
+  let out := f"RESULT={{\"matched\":{matched},\"filtered\":{filtered},\"malformed\":{malformed},\"services\":[";
+  for i in 0..nsvcs {
+    if i > 0 { push(out, ','); }
+    let ridx := item(rows, i *% 4 +% 2);
+    let ent := item(rows, i *% 4 +% 3);
+    let base := ridx *% 7;
+    append(out, "{\"service\":\"");
+    pushKey(out, svcs, ent);
+    append(out, f"\",\"count\":{item(stats, base)},\"errors\":{item(stats, base +% 1)},");
+    append(out, f"\"bytes\":{item(stats, base +% 2)},\"min_ms\":{item(stats, base +% 3)},");
+    append(out, f"\"avg_ms\":{item(stats, base +% 4)},\"p95_ms\":{item(stats, base +% 5)},");
+    append(out, f"\"max_ms\":{item(stats, base +% 6)}}}");
+  }
+  append(out, "]}\n");
+  print(out)
+}

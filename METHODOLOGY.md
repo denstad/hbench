@@ -129,3 +129,69 @@ correctness-check runs made during other builds as performance measurements.
 shared runtimes and are not installed deployment sizes. `--no-rebuild` reuses
 existing artifacts; the reported current compiler version does not certify
 which compiler produced a reused binary.
+
+## Standardized Memory Footprint Benchmark (`scripts/memory_bench.py`)
+
+`hbench` measures standardized peak memory consumption across the same 20 equal
+workloads (`01_sieve` through `20_mt_binary_trees`) where **lower Peak RSS is
+better**:
+
+- **Exact kernel measurement:** Every child process is launched through a
+  minimal native `vfork()` + `execvp()` + `wait4()` probe (`hbench_rss_probe`)
+  so the child does not inherit Python's parent `hiwater_rss` on Linux `fork()`.
+  The kernel-reported `ru_maxrss` is recorded in KiB (normalized to KiB on
+  platforms where `ru_maxrss` is reported in bytes). Peak RSS captures complete
+  resident memory for the process, including runtime/VM overhead, static buffers,
+  stacks, and heap allocations.
+- **Equal work & exact parity:** Every language runs the same binary and flags as
+  the timing suite (including `hlc -O3 --no-gc` for H) and must print the exact
+  `RESULT=` line from `benchmarks/expected.json` on every measured run.
+- **Interleaved sampling:** Each `(language, workload)` cell takes the median
+  Peak RSS across 3 interleaved runs (`1,200` total Peak RSS observations across
+  20 languages × 20 workloads).
+- **C-controlled ratio (lower is better):** `C (gcc -O3)` is anchored at `1.000x`
+  (`Score 100.0`) on every workload. For each language `L` and workload `w`,
+  `mem_ratio(L, w) = median_rss_kib(L, w) / median_rss_kib(C, w)`, combined via
+  equal-weight `1/20` geometric mean (`Score = 100.0 / Ratio`, so higher score
+  and lower ratio mean lower memory usage).
+- **Transparent scope views:** `langbench.org/memory/` breaks results down into
+  `All 20`, `Small Baseline` (`01_sieve`, `02_nbody`, `04_mandelbrot`,
+  `12_raytrace` — highlighting runtime/VM baseline footprint), `Heavy Memory`
+  (`06_sha256`, `07_hashmap`, `08_binary_trees`, `09_json_parse`, `10_dijkstra`,
+  `13_lz77`, `14_blake3`, `19_mt_blake3`, `20_mt_binary_trees`), `ST (15)`, and
+  `MT (5)`.
+- **Process-tree caveat:** On Linux, `wait4()` `ru_maxrss` reports the maximum
+  resident set size of the child process and any waited descendants (for example,
+  HV's Broker/Target pair or Ruby's `Process.fork` workers), not the arithmetic
+  sum of concurrent child processes.
+
+## Equal-Program Code Conciseness Test (`conciseness/` & `scripts/conciseness.py`)
+
+To compare how much code each language requires to express the exact same
+practical program correctly, `hbench` includes a standalone conciseness suite
+kept separate from performance timings:
+
+- **Equal program (`conciseness/01_log_report`):** Every language reads the same
+  deterministic CSV access log (`input.csv`, 309 lines) from `stdin`, skips blank
+  lines and `#` comments, rejects 14 malformed rows across multiple failure modes,
+  filters out non-`prod` and `/health` traffic, groups per-service statistics
+  (including sorted nearest-rank P95 latency), multi-key sorts services by
+  `(errors desc, p95_ms desc, service asc)`, and emits exact byte-for-byte
+  compact JSON (`RESULT=...`) matching `expected.txt`.
+- **Standard idiomatic formatting (no golfing):** Ports must be written in normal
+  readable style for each language without semicolon-packing or stripping standard
+  newlines/braces. The harness flags lines over 140 characters automatically. No
+  external third-party packages are permitted.
+- **Metrics reported:**
+  - **SLOC (primary rank):** Non-blank source lines remaining after stripping
+    language-specific line and block comments (preserving string and character
+    literals).
+  - **Non-whitespace bytes:** UTF-8 byte count of comment-stripped code excluding
+    ASCII whitespace, eliminating brace-placement differences.
+  - **Lexical tokens:** Language-neutral token count on comment-stripped source,
+    eliminating identifier-length differences.
+  - **Raw lines:** Total line count (`wc -l`) reported for transparency.
+- **Runtime note:** Conciseness tests measure correctness and code size only, not
+  execution speed. H compiles with standard `hlc -O2` (idiomatic stdlib) for the
+  conciseness suite, whereas all speed and memory benchmarks continue to use
+  `hlc -O3 --no-gc`.

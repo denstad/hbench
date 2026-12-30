@@ -3,7 +3,8 @@
 
 Can ingest raw 3-pass cold/steady hlbench JSON exports (--ingest-dir <dir>) into
 results/3pass_20lang.json, and deterministically builds site/src/data/benchmarks.json
-and site/public/data.json from results/3pass_20lang.json + README.md + expected.json.
+and site/public/data.json from results/3pass_20lang.json + benchmarks/workloads.json
++ benchmarks/expected.json.
 """
 
 from __future__ import annotations
@@ -44,43 +45,17 @@ LANG_META = {
 }
 
 
-def strip_md(text: str) -> str:
-    text = text.strip()
-    text = re.sub(r"\*\*(.*?)\*\*", r"\1", text)
-    text = re.sub(r"`([^`]*)`", r"\1", text)
-    return text.strip()
-
-
-def parse_readme_workloads() -> list[dict]:
-    md = (ROOT / "README.md").read_text(encoding="utf-8")
+def load_workloads() -> list[dict]:
+    items = json.loads((ROOT / "benchmarks" / "workloads.json").read_text(encoding="utf-8"))
     expected = json.loads((ROOT / "benchmarks" / "expected.json").read_text(encoding="utf-8"))
-    m = re.search(r"^##\s+Benchmarks.*$", md, re.MULTILINE)
-    if not m:
-        raise ValueError("Benchmarks section not found in README.md")
-    rest = md[m.end() :]
-    nxt = re.search(r"^##\s+", rest, re.MULTILINE)
-    sec = rest[: nxt.start()] if nxt else rest
-
-    rows = []
-    for line in sec.splitlines():
-        s = line.strip()
-        if not s.startswith("|") or not s.endswith("|"):
-            if rows:
-                break
-            continue
-        cells = [c.strip() for c in s.strip("|").split("|")]
-        if all(re.fullmatch(r":?-+:?", c) for c in cells):
-            continue
-        rows.append(cells)
-
     out = []
-    for row in rows[1:]:
-        wid = strip_md(row[0]).split("/")[-1]
+    for item in items:
+        wid = item["id"]
         out.append({
             "id": wid,
-            "name": strip_md(row[1]),
-            "stress_area": strip_md(row[2]),
-            "threading": "multi-threaded" if "_mt_" in wid else "single-threaded",
+            "name": item["name"],
+            "stress_area": item["stress_area"],
+            "threading": item.get("threading", "multi-threaded" if "_mt_" in wid else "single-threaded"),
             "expected_result": expected[wid],
         })
     return out
@@ -162,7 +137,7 @@ def ingest_passes(ingest_dir: Path) -> dict:
 
 
 def build_dataset(snapshot: dict) -> dict:
-    workloads_meta = parse_readme_workloads()
+    workloads_meta = load_workloads()
     w_ids = [w["id"] for w in workloads_meta]
     st_ids = [w["id"] for w in workloads_meta if w["threading"] == "single-threaded"]
     mt_ids = [w["id"] for w in workloads_meta if w["threading"] == "multi-threaded"]
@@ -254,8 +229,115 @@ def build_dataset(snapshot: dict) -> dict:
     total_cold = len(lang_records) * len(workloads) * snapshot["passes"] * snapshot["cold_runs_per_pass"]
     total_steady = len(steady_langs) * len(workloads) * snapshot["passes"] * snapshot["steady_runs_per_pass"]
 
+    conciseness_data = None
+    conc_path = ROOT / "results" / "conciseness.json"
+    if conc_path.is_file():
+        raw_conc = json.loads(conc_path.read_text(encoding="utf-8"))
+        enriched_tasks = []
+        for task in raw_conc.get("tasks", []):
+            enriched_entries = []
+            for e in task.get("entries", []):
+                lid = e["id"]
+                meta = LANG_META.get(lid, {})
+                enriched_entries.append({
+                    **e,
+                    "color": bench_chart.LANG_HEX.get(meta.get("name", e["name"]), "#94a3b8"),
+                    "tier": meta.get("tier", "Unknown"),
+                    "ext": meta.get("ext", ""),
+                    "memory": meta.get("memory", ""),
+                    "is_control": lid == "c",
+                })
+            enriched_tasks.append({**task, "entries": enriched_entries})
+        conciseness_data = {
+            "schema_version": raw_conc.get("schema_version", 1),
+            "metric_primary": raw_conc.get("metric_primary", "sloc"),
+            "metrics": raw_conc.get("metrics", ["sloc", "non_ws_bytes", "tokens", "raw_lines"]),
+            "rules": raw_conc.get("rules", []),
+            "tasks": enriched_tasks,
+        }
+
+    memory_data = None
+    mem_path = ROOT / "results" / "memory_20lang.json"
+    if mem_path.is_file():
+        raw_mem = json.loads(mem_path.read_text(encoding="utf-8"))
+        rss_mat = raw_mem["rss_matrix_kib"]
+        mem_w_ids = [wid for wid in w_ids if wid in rss_mat]
+        mem_st_ids = [wid for wid in mem_w_ids if "_mt_" not in wid]
+        mem_mt_ids = [wid for wid in mem_w_ids if "_mt_" in wid]
+        small_ids = [wid for wid in ("01_sieve", "02_nbody", "04_mandelbrot", "12_raytrace") if wid in rss_mat]
+        heavy_ids = [
+            wid for wid in (
+                "06_sha256", "07_hashmap", "08_binary_trees", "09_json_parse",
+                "10_dijkstra", "13_lz77", "14_blake3", "19_mt_blake3", "20_mt_binary_trees",
+            )
+            if wid in rss_mat
+        ]
+        mem_lang_ids = [lid for lid in lang_ids if all(lid in rss_mat[w] for w in mem_w_ids)]
+        mem_records = []
+        for lid in mem_lang_ids:
+            meta = LANG_META[lid]
+            vals = [rss_mat[w][lid] for w in mem_w_ids]
+            all_r = geomean([rss_mat[w][lid] / max(1, rss_mat[w]["c"]) for w in mem_w_ids])
+            st_r = geomean([rss_mat[w][lid] / max(1, rss_mat[w]["c"]) for w in mem_st_ids]) if mem_st_ids else all_r
+            mt_r = geomean([rss_mat[w][lid] / max(1, rss_mat[w]["c"]) for w in mem_mt_ids]) if mem_mt_ids else all_r
+            sm_r = geomean([rss_mat[w][lid] / max(1, rss_mat[w]["c"]) for w in small_ids]) if small_ids else all_r
+            hv_r = geomean([rss_mat[w][lid] / max(1, rss_mat[w]["c"]) for w in heavy_ids]) if heavy_ids else all_r
+            wins = sum(1 for w in mem_w_ids if min(rss_mat[w], key=rss_mat[w].get) == lid)
+            mem_records.append({
+                "id": lid,
+                "name": meta["name"],
+                "color": bench_chart.LANG_HEX[meta["name"]],
+                "tier": meta["tier"],
+                "memory": meta["memory"],
+                "is_control": lid == "c",
+                "geomean_vs_c": round(all_r, 4),
+                "score_c100": round(100.0 / all_r, 1),
+                "small_vs_c": round(sm_r, 4),
+                "heavy_vs_c": round(hv_r, 4),
+                "st_vs_c": round(st_r, 4),
+                "mt_vs_c": round(mt_r, 4),
+                "median_rss_kib": int(round(statistics.median(vals))),
+                "max_rss_kib": max(vals),
+                "min_rss_kib": min(vals),
+                "lowest_in_row": wins,
+            })
+        mem_records.sort(key=lambda r: (r["geomean_vs_c"], r["median_rss_kib"]))
+        for idx, rec in enumerate(mem_records, 1):
+            rec["rank_vs_c"] = idx
+
+        mem_workloads = []
+        for w in workloads_meta:
+            wid = w["id"]
+            if wid not in rss_mat:
+                continue
+            best_id, best_kib = min(rss_mat[wid].items(), key=lambda kv: kv[1])
+            mem_workloads.append({
+                "id": wid,
+                "name": w["name"],
+                "threading": w["threading"],
+                "lowest_lang_id": best_id,
+                "lowest_lang": LANG_META[best_id]["name"],
+                "lowest_kib": best_kib,
+                "c_kib": rss_mat[wid]["c"],
+            })
+
+        memory_data = {
+            "schema_version": raw_mem.get("schema_version", 1),
+            "metric": "peak_rss_kib",
+            "measurement": raw_mem.get("measurement", "Linux kernel os.wait4() ru_maxrss (KiB)"),
+            "platform": raw_mem.get("platform", snapshot["platform"]),
+            "cpu": raw_mem.get("cpu", snapshot["cpu"]),
+            "runs_per_cell": raw_mem.get("runs_per_cell", 3),
+            "total_samples": len(mem_records) * len(mem_workloads) * raw_mem.get("runs_per_cell", 3),
+            "control_lang": "c",
+            "control_label": "C (gcc -O3)",
+            "languages": mem_records,
+            "workloads": mem_workloads,
+            "rss_matrix_kib": rss_mat,
+        }
+
     return {
-        "schema_version": 2,
+        "schema_version": 3,
         "site": {
             "domain": "langbench.org",
             "title": "langbench.org",
@@ -298,6 +380,8 @@ def build_dataset(snapshot: dict) -> dict:
             "summary": steady_summary,
             "matrix_ms": steady_ms,
         },
+        "memory": memory_data,
+        "conciseness": conciseness_data,
     }
 
 

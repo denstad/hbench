@@ -182,6 +182,20 @@ const barPct = (ratio: number) => Math.min(100, Math.max(4, (Math.log(Math.max(r
     </p>
 
     <div class="quick-links">
+      <a class="quick-card" href="/memory/">
+        <span class="quick-card-head">
+          <strong>Memory Footprint (Peak RSS)</strong>
+          <span class="quick-card-arrow" aria-hidden="true">→</span>
+        </span>
+        <span class="quick-desc">Standardized Peak RSS across all 20 workloads. Lower memory usage is better.</span>
+      </a>
+      <a class="quick-card" href="/conciseness/">
+        <span class="quick-card-head">
+          <strong>Equal-Program Conciseness</strong>
+          <span class="quick-card-arrow" aria-hidden="true">→</span>
+        </span>
+        <span class="quick-desc">Same service log analyzer in every language, ranked by SLOC, bytes, and tokens.</span>
+      </a>
       <a class="quick-card" href="/workloads/">
         <span class="quick-card-head">
           <strong>Workloads &amp; 20×20 Matrix</strong>
@@ -194,14 +208,7 @@ const barPct = (ratio: number) => Math.min(100, Math.max(4, (Math.log(Math.max(r
           <strong>Methodology &amp; Fair Ranking</strong>
           <span class="quick-card-arrow" aria-hidden="true">→</span>
         </span>
-        <span class="quick-desc">C-control math, 3-pass sampling rules, compiler versions, and caveats.</span>
-      </a>
-      <a class="quick-card" href="/submit/">
-        <span class="quick-card-head">
-          <strong>Submit a Language</strong>
-          <span class="quick-card-arrow" aria-hidden="true">→</span>
-        </span>
-        <span class="quick-desc">Add any language via PR and check RESULT= output in H WebAssembly.</span>
+        <span class="quick-desc">C-control math, Peak RSS, SLOC rules, compiler versions, and caveats.</span>
       </a>
     </div>
 

@@ -190,6 +190,26 @@ export default {
         });
       }
 
+      if (url.pathname === "/api/memory") {
+        if (request.method !== "GET") {
+          return jsonResponse({ ok: false, error: "Method not allowed" }, 405);
+        }
+        const data = await loadDataset(request, env);
+        return jsonResponse({ ok: true, memory: data.memory || null }, 200, {
+          "cache-control": "public, max-age=300",
+        });
+      }
+
+      if (url.pathname === "/api/conciseness") {
+        if (request.method !== "GET") {
+          return jsonResponse({ ok: false, error: "Method not allowed" }, 405);
+        }
+        const data = await loadDataset(request, env);
+        return jsonResponse({ ok: true, conciseness: data.conciseness || null }, 200, {
+          "cache-control": "public, max-age=300",
+        });
+      }
+
       if (url.pathname === "/api/verify-parity") {
         if (request.method !== "POST") {
           return jsonResponse({ ok: false, error: "Use POST with JSON body { outputs: { <workload>: 'RESULT=...' } }" }, 405);

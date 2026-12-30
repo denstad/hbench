@@ -1,0 +1,184 @@
+import "std/map" as maps
+import "std/str" as str
+
+@[opaque(bits: 0)]
+extern "C" def read(fd: I32, buf: Ptr[U8], count: Usize) -> Isize
+
+class Acc
+  errors: U64
+  bytes: U64
+  lats: Array[U64]
+
+  def initialize()
+    @errors = 0
+    @bytes = 0
+    @lats = Array[U64].new()
+  end
+end
+
+struct Row
+  service: String
+  count: U64
+  errors: U64
+  bytes: U64
+  min_ms: U64
+  avg_ms: U64
+  p95_ms: U64
+  max_ms: U64
+end
+
+def read_all_stdin() -> String
+  all = Array[U8].new()
+  chunk = Heap.alloc_slice[U8](4096)
+  while true
+    n = read(0, chunk.ptr, 4096)
+    if n <= 0
+      break
+    end
+    i: Usize = 0
+    while i < n.to_usize
+      all.push(chunk[i])
+      i += 1
+    end
+  end
+  Heap.free_slice(chunk)
+  all.as_slice.to_string
+end
+
+def parse_u64(s: String) -> U64?
+  if s.len == 0 or s[0] == '+'
+    return nil
+  end
+  str.parse_u64(s)
+end
+
+def sort_u64(a: Array[U64]) -> Void
+  i: Usize = 1
+  while i < a.len
+    key = a[i]
+    j = i
+    while j > 0 and a[j - 1] > key
+      a[j] = a[j - 1]
+      j -= 1
+    end
+    a[j] = key
+    i += 1
+  end
+end
+
+def row_before(a: Row, b: Row) -> Bool
+  if a.errors != b.errors
+    return a.errors > b.errors
+  end
+  if a.p95_ms != b.p95_ms
+    return a.p95_ms > b.p95_ms
+  end
+  n = a.service.len
+  if b.service.len < n
+    n = b.service.len
+  end
+  i: Usize = 0
+  while i < n
+    if a.service[i] != b.service[i]
+      return a.service[i] < b.service[i]
+    end
+    i += 1
+  end
+  a.service.len < b.service.len
+end
+
+def main() -> I32
+  header_seen = false
+  matched: U64 = 0
+  filtered: U64 = 0
+  malformed: U64 = 0
+  groups = maps.StrKeyMap[Acc].new()
+
+  for raw in str.split(read_all_stdin(), '\n')
+    line = str.trim(raw)
+    if line.len == 0 or line[0] == '#'
+      next
+    end
+    if !header_seen and line == "ts,env,service,path,status,latency_ms,bytes"
+      header_seen = true
+      next
+    end
+    parts = str.split(line, ',')
+    if parts.len != 7
+      malformed += 1
+      next
+    end
+    ts = parse_u64(parts[0])
+    status = parse_u64(parts[4])
+    lat = parse_u64(parts[5])
+    nbytes = parse_u64(parts[6])
+    if ts == nil or parts[1].len == 0 or parts[2].len == 0 or parts[3].len == 0 or \
+       status == nil or status < 100 or status > 599 or lat == nil or nbytes == nil
+      malformed += 1
+      next
+    end
+    if parts[1] != "prod" or parts[3] == "/health"
+      filtered += 1
+      next
+    end
+    matched += 1
+    g_opt = groups.get(parts[2])
+    acc = Acc.new()
+    if g_opt == nil
+      groups.set(parts[2], acc)
+    end
+    g = g_opt ?? acc
+    if status >= 500
+      g.errors += 1
+    end
+    g.bytes += nbytes
+    g.lats.push(lat)
+  end
+
+  rows = Array[Row].new()
+  for name in groups.all_keys()
+    g = groups.get(name)
+    if g != nil
+      sort_u64(g.lats)
+      cnt = g.lats.len.to_u64
+      sum: U64 = 0
+      for v in g.lats
+        sum += v
+      end
+      idx = (95 * cnt + 99) / 100 - 1
+      if idx >= cnt
+        idx = cnt - 1
+      end
+      rows.push(Row.new(
+        name, cnt, g.errors, g.bytes,
+        g.lats[0], sum / cnt, g.lats[idx.to_usize], g.lats[g.lats.len - 1]
+      ))
+    end
+  end
+
+  ri: Usize = 1
+  while ri < rows.len
+    key = rows[ri]
+    rj = ri
+    while rj > 0 and row_before(key, rows[rj - 1])
+      rows[rj] = rows[rj - 1]
+      rj -= 1
+    end
+    rows[rj] = key
+    ri += 1
+  end
+
+  out = "RESULT={\"matched\":#{matched},\"filtered\":#{filtered},\"malformed\":#{malformed},\"services\":["
+  first = true
+  for r in rows
+    if !first
+      out = out + ","
+    end
+    first = false
+    out = out + "{\"service\":\"#{r.service}\",\"count\":#{r.count},\"errors\":#{r.errors},"
+    out = out + "\"bytes\":#{r.bytes},\"min_ms\":#{r.min_ms},\"avg_ms\":#{r.avg_ms},"
+    out = out + "\"p95_ms\":#{r.p95_ms},\"max_ms\":#{r.max_ms}}"
+  end
+  puts(out + "]}")
+  0
+end

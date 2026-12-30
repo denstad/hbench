@@ -1,0 +1,177 @@
+import "std/fs" as fs
+import "std/io" as io
+import "std/map" as maps
+import "std/nogc_collections" as col
+import "std/str" as str
+
+class Acc
+  errors: U64
+  bytes: U64
+  lats: Array[U64]
+
+  def initialize()
+    @errors = 0
+    @bytes = 0
+    @lats = Array[U64].new()
+  end
+end
+
+struct Row
+  service: String
+  count: U64
+  errors: U64
+  bytes: U64
+  min_ms: U64
+  avg_ms: U64
+  p95_ms: U64
+  max_ms: U64
+end
+
+def parse_u64(s: String) -> U64?
+  if s.len == 0 or s[0] == '+'
+    return nil
+  end
+  str.parse_u64(s)
+end
+
+@[nogc]
+def cmp_u64(a: U64, b: U64) -> I32
+  if a < b
+    return -1
+  elsif a > b
+    return 1
+  end
+  0
+end
+
+@[nogc]
+def cmp_row(a: Row, b: Row) -> I32
+  if a.errors != b.errors
+    if a.errors > b.errors
+      return -1
+    end
+    return 1
+  end
+  if a.p95_ms != b.p95_ms
+    if a.p95_ms > b.p95_ms
+      return -1
+    end
+    return 1
+  end
+  n = a.service.len
+  if b.service.len < n
+    n = b.service.len
+  end
+  i: Usize = 0
+  while i < n
+    if a.service[i] != b.service[i]
+      if a.service[i] < b.service[i]
+        return -1
+      end
+      return 1
+    end
+    i += 1
+  end
+  if a.service.len < b.service.len
+    return -1
+  elsif a.service.len > b.service.len
+    return 1
+  end
+  0
+end
+
+def main() -> I32
+  reader = io.BufReader.new(fs.stdin_file())
+  header_seen = false
+  matched: U64 = 0
+  filtered: U64 = 0
+  malformed: U64 = 0
+  groups = maps.StrKeyMap[Acc].new()
+
+  while true
+    raw: String? = nil
+    match reader.read_line()
+      when Result.ok(v)
+        raw = v
+      when Result.err(_)
+        break
+    end
+    if raw == nil
+      break
+    end
+    line = str.trim(raw)
+    if line.len == 0 or line[0] == '#'
+      next
+    end
+    if !header_seen and line == "ts,env,service,path,status,latency_ms,bytes"
+      header_seen = true
+      next
+    end
+    parts = str.split(line, ',')
+    if parts.len != 7
+      malformed += 1
+      next
+    end
+    ts = parse_u64(parts[0])
+    status = parse_u64(parts[4])
+    lat = parse_u64(parts[5])
+    nbytes = parse_u64(parts[6])
+    if ts == nil or parts[1].len == 0 or parts[2].len == 0 or parts[3].len == 0 or \
+       status == nil or status < 100 or status > 599 or lat == nil or nbytes == nil
+      malformed += 1
+      next
+    end
+    if parts[1] != "prod" or parts[3] == "/health"
+      filtered += 1
+      next
+    end
+    matched += 1
+    g_opt = groups.get(parts[2])
+    acc = Acc.new()
+    if g_opt == nil
+      groups.set(parts[2], acc)
+    end
+    g = g_opt ?? acc
+    if status >= 500
+      g.errors += 1
+    end
+    g.bytes += nbytes
+    g.lats.push(lat)
+  end
+
+  rows = Array[Row].new()
+  for name in groups.all_keys()
+    g = groups.get(name)
+    if g != nil
+      col.sort_slice[U64](g.lats.as_slice, &cmp_u64)
+      cnt = g.lats.len.to_u64
+      sum: U64 = 0
+      for v in g.lats
+        sum += v
+      end
+      idx = (95 * cnt + 99) / 100 - 1
+      if idx >= cnt
+        idx = cnt - 1
+      end
+      rows.push(Row.new(
+        name, cnt, g.errors, g.bytes,
+        g.lats[0], sum / cnt, g.lats[idx.to_usize], g.lats[g.lats.len - 1]
+      ))
+    end
+  end
+  col.sort_slice[Row](rows.as_slice, &cmp_row)
+
+  out = "RESULT={\"matched\":#{matched},\"filtered\":#{filtered},\"malformed\":#{malformed},\"services\":["
+  first = true
+  for r in rows
+    if !first
+      out = out + ","
+    end
+    first = false
+    out = out + "{\"service\":\"#{r.service}\",\"count\":#{r.count},\"errors\":#{r.errors},"
+    out = out + "\"bytes\":#{r.bytes},\"min_ms\":#{r.min_ms},\"avg_ms\":#{r.avg_ms},"
+    out = out + "\"p95_ms\":#{r.p95_ms},\"max_ms\":#{r.max_ms}}"
+  end
+  puts(out + "]}")
+  0
+end

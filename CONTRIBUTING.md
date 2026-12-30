@@ -21,13 +21,15 @@ Every language is judged against the same **C (`gcc -O3 -std=c11 -pthread -lm`)*
 
 Pick a short lowercase language ID (for example `nim`, `odin`, `ada`) and standard file extension (`bench.<ext>`):
 
-### 1. Implement all 20 workload ports
+### 1. Implement all 20 workload ports (plus conciseness port)
 
 Add `benchmarks/<NN_name>/bench.<ext>` for every directory in `benchmarks/`:
-- Single-threaded (`01_sieve` through `15_spectral_norm`)
+- Single-threaded (`01_sieve` through `15_regex_nfa`)
 - Multi-threaded (`16_mt_mandelbrot` through `20_mt_binary_trees`)
 
-Use the C implementation (`benchmarks/<NN_name>/bench.c`) as the reference for constants, loop bounds, PRNG state, and `RESULT=` formatting.
+Also add `conciseness/01_log_report/prog.<ext>` following [`conciseness/01_log_report/SPEC.md`](conciseness/01_log_report/SPEC.md) in clean, idiomatic formatting (no golfing) matching `conciseness/01_log_report/expected.txt`.
+
+Use the C implementation (`benchmarks/<NN_name>/bench.c` and `conciseness/01_log_report/prog.c`) as the reference for constants, loop bounds, PRNG state, and `RESULT=` formatting.
 
 ### 2. Wire compilation and execution in the harness
 
@@ -42,19 +44,37 @@ Update both runners so the CLI and GUI stay in sync:
 - `site/public/logos/<id>.<svg|png>` & `site/src/components/LangIcon.astro`: Add the language's official verbatim logo file (SVG preferred, or crisp PNG) and document its owner, source URL, and license in [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt).
 - When opening a language request or submission issue on GitHub, use the standardized **[Add a Language](.github/ISSUE_TEMPLATE/add-language.yml)** issue form so all compiler, install, flag, memory/threading, logo, and parity fields are filled out consistently.
 
-### 4. Add tests and verify 20/20 parity locally
+### 4. Add tests and verify parity locally (Linux, macOS, FreeBSD & Windows)
 
 You need `hlc`, a sibling `hllibs` checkout (or `HLLIBS_DIR=/path/to/hllibs`), Python 3, and the compiler/runtime for the language you are adding.
+
+**Linux / macOS / FreeBSD:**
 
 ```bash
 make build
 make test
 python3 scripts/run.py --langs <id> --check-only
+python3 scripts/conciseness.py --langs <id> --check-only
+python3 scripts/memory_bench.py --langs <id> --runs 1 --only 01_sieve
 ```
 
-- `make build` builds `build/hlbench` and `build/hlbench-gui`.
+**Windows (PowerShell):**
+
+```powershell
+# Install or build hbench locally (auto-installs hlc if missing unless -Offline is set)
+.\scripts\install.ps1 -Local
+
+# Run Python harness tests and verify parity for your language
+python -m unittest discover -s tests -p "test_*.py" -v
+python scripts/run.py --langs <id> --check-only
+python scripts/conciseness.py --langs <id> --check-only
+```
+
+- `make build` (or `.\scripts\install.ps1 -Local` on Windows) builds `hlbench` and `hlbench-gui`.
 - `make test` runs the H unit tests (`tests/`) and Python harness tests (`tests/test_harness.py`). Add or update unit checks in `tests/runner_test.hln`, `tests/levenshtein_test.hln`, and `tests/test_harness.py` when adding a language.
 - `python3 scripts/run.py --langs <id> --check-only` verifies `20/20` exact `RESULT=` parity against `benchmarks/expected.json`.
+- `python3 scripts/conciseness.py --langs <id> --check-only` verifies exact byte-for-byte parity and reports SLOC, non-whitespace bytes, tokens, and anti-golf warnings.
+- Official memory benchmarks (`scripts/memory_bench.py`) use Linux `os.wait4()` `ru_maxrss` and are re-measured together on the reference Linux host alongside the 3-pass timing runs.
 
 You can also double-check output lines in the browser at [langbench.org/submit/](https://langbench.org/submit/) using the H WebAssembly parity checker.
 

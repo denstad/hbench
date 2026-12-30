@@ -1,0 +1,194 @@
+namespace prog;
+
+struct Acc {
+    name: str,
+    errors: i64,
+    bytes: i64,
+    lats: Vec<i64>,
+}
+
+struct Row {
+    service: str,
+    count: i64,
+    errors: i64,
+    bytes: i64,
+    min_ms: i64,
+    avg_ms: i64,
+    p95_ms: i64,
+    max_ms: i64,
+}
+
+fn parse_u64(s: str) -> i64 {
+    if (s.len() == 0) { return -1i64 }
+    let bytes = std.bytes.of_str(s)
+    let v: i64 = 0i64
+    let i: u64 = 0u64
+    while (i < bytes.len()) {
+        let c: u8 = bytes[i]
+        if (c < 48u8 || c > 57u8) { return -1i64 }
+        v = v * 10i64 + (c - 48u8).to_i64()
+        i += 1u64
+    }
+    v
+}
+
+fn sort_i64(mut a: Vec<i64>) {
+    let i: u64 = 1u64
+    while (i < a.len()) {
+        let key = a[i]
+        let j = i
+        while (j > 0u64 && a[j - 1u64] > key) {
+            a[j] = a[j - 1u64]
+            j -= 1u64
+        }
+        a[j] = key
+        i += 1u64
+    }
+}
+
+fn row_before(a: Row, b: Row) -> bool {
+    if (a.errors != b.errors) { return a.errors > b.errors }
+    if (a.p95_ms != b.p95_ms) { return a.p95_ms > b.p95_ms }
+    a.service < b.service
+}
+
+fn run_prog() -> u8 needs { std.sys.Stdio } {
+    let raw_buf = std.bytes.Bytes.new()
+    try {
+        while (std.sys.Stdio.read_in(mut raw_buf)? > 0) {}
+    } catch {
+        std.sys.IoError { .. } => return 1,
+    }
+    let text = try { raw_buf.to_str()? } catch { std.Malformed { .. } => return 1 }
+
+    let header_seen = false
+    let matched: i64 = 0i64
+    let filtered: i64 = 0i64
+    let malformed: i64 = 0i64
+    let groups: Vec<Acc> = Vec.new()
+
+    for raw in text.split("\n") {
+        let line = raw.trim()
+        if (line.is_empty() || line.starts_with("#")) { continue }
+        if (!header_seen && line == "ts,env,service,path,status,latency_ms,bytes") {
+            header_seen = true
+            continue
+        }
+        let parts: Vec<str> = Vec.new()
+        for p in line.split(",") { parts.push(p.clone()) }
+        if (parts.len() != 7u64) {
+            malformed += 1i64
+            continue
+        }
+        let ts = parse_u64(parts[0u64])
+        let env = parts[1u64]
+        let svc = parts[2u64]
+        let path = parts[3u64]
+        let status = parse_u64(parts[4u64])
+        let lat = parse_u64(parts[5u64])
+        let nbytes = parse_u64(parts[6u64])
+        if (ts < 0i64 || env.is_empty() || svc.is_empty() || path.is_empty() ||
+            status < 100i64 || status > 599i64 || lat < 0i64 || nbytes < 0i64) {
+            malformed += 1i64
+            continue
+        }
+        if (env != "prod" || path == "/health") {
+            filtered += 1i64
+            continue
+        }
+        matched += 1i64
+        let idx: u64 = groups.len()
+        let gi: u64 = 0u64
+        while (gi < groups.len()) {
+            if (groups[gi].name == svc) {
+                idx = gi
+                break
+            }
+            gi += 1u64
+        }
+        if (idx == groups.len()) {
+            groups.push(Acc { name: svc.clone(), errors: 0i64, bytes: 0i64, lats: Vec.new() })
+        }
+        if (status >= 500i64) { groups[idx].errors += 1i64 }
+        groups[idx].bytes += nbytes
+        groups[idx].lats.push(lat)
+    }
+
+    let rows: Vec<Row> = Vec.new()
+    let gi: u64 = 0u64
+    while (gi < groups.len()) {
+        let g = groups[gi]
+        sort_i64(mut g.lats)
+        let cnt = g.lats.len().to_i64()
+        let sum: i64 = 0i64
+        let li: u64 = 0u64
+        while (li < g.lats.len()) {
+            sum += g.lats[li]
+            li += 1u64
+        }
+        let pidx = (95i64 * cnt + 99i64) / 100i64 - 1i64
+        if (pidx < 0i64) { pidx = 0i64 }
+        if (pidx >= cnt) { pidx = cnt - 1i64 }
+        rows.push(Row {
+            service: g.name.clone(),
+            count: cnt,
+            errors: g.errors,
+            bytes: g.bytes,
+            min_ms: g.lats[0u64],
+            avg_ms: sum / cnt,
+            p95_ms: g.lats[pidx.to_u64()],
+            max_ms: g.lats[g.lats.len() - 1u64],
+        })
+        gi += 1u64
+    }
+
+    let order: Vec<u64> = Vec.new()
+    let oi0: u64 = 0u64
+    while (oi0 < rows.len()) {
+        order.push(oi0)
+        oi0 += 1u64
+    }
+    let ri: u64 = 1u64
+    while (ri < order.len()) {
+        let key = order[ri]
+        let rj = ri
+        while (rj > 0u64 && row_before(rows[key], rows[order[rj - 1u64]])) {
+            order[rj] = order[rj - 1u64]
+            rj -= 1u64
+        }
+        order[rj] = key
+        ri += 1u64
+    }
+
+    let out = "RESULT={\"matched\":$matched,\"filtered\":$filtered,\"malformed\":$malformed,\"services\":["
+    let oi: u64 = 0u64
+    while (oi < order.len()) {
+        let r = rows[order[oi]]
+        if (oi > 0u64) { out.push(",") }
+        let sname = r.service
+        let rc = r.count
+        let re = r.errors
+        let rb = r.bytes
+        let rmin = r.min_ms
+        let ravg = r.avg_ms
+        let rp95 = r.p95_ms
+        let rmax = r.max_ms
+        out.push("{\"service\":\"$sname\",\"count\":$rc,\"errors\":$re,")
+        out.push("\"bytes\":$rb,\"min_ms\":$rmin,\"avg_ms\":$ravg,")
+        out.push("\"p95_ms\":$rp95,\"max_ms\":$rmax}")
+        oi += 1u64
+    }
+    out.push("]}\n")
+    try {
+        std.sys.Stdio.write_out(std.bytes.of_str(out).view_of())?
+    } catch {
+        std.sys.IoError { .. } => return 1,
+    }
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        run_prog()
+    }
+}

@@ -1,4 +1,4 @@
-name: Deploy langbench.org to Cloudflare Workers
+name: Verify langbench.org site build
 
 on:
   push:
@@ -8,13 +8,25 @@ on:
       - "site/**"
       - "results/**"
       - "benchmarks/expected.json"
+      - "benchmarks/workloads.json"
+      - "conciseness/**"
+      - "scripts/build_site_data.py"
+      - "wrangler.jsonc"
+      - ".github/workflows/deploy-site.yml"
+  pull_request:
+    paths:
+      - "site/**"
+      - "results/**"
+      - "benchmarks/expected.json"
+      - "benchmarks/workloads.json"
+      - "conciseness/**"
       - "scripts/build_site_data.py"
       - "wrangler.jsonc"
       - ".github/workflows/deploy-site.yml"
   workflow_dispatch:
 
 jobs:
-  deploy:
+  verify:
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -37,10 +49,3 @@ jobs:
         run: |
           npm ci
           npm run build
-
-      - name: Deploy to Cloudflare Workers
-        uses: cloudflare/wrangler-action@v3
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN || secrets.CLOUDFLARE }}
-          wranglerVersion: "4"
-          command: deploy

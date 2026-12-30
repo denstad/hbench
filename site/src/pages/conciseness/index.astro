@@ -1,0 +1,229 @@
+---
+import Base from "../../layouts/Base.astro";
+import LangIcon from "../../components/LangIcon.astro";
+import data from "../../data/benchmarks.json";
+
+const { conciseness, site } = data;
+const task = conciseness?.tasks?.[0];
+const entries = task?.entries ?? [];
+const maxSloc = Math.max(...entries.map((e) => e.sloc), 1);
+const barPct = (val: number, maxVal: number) => Math.min(100, Math.max(4, (val / Math.max(maxVal, 1)) * 100));
+---
+<Base
+  title="Code Conciseness (SLOC) | langbench.org"
+  description="Equal-program code conciseness benchmark across 20 programming languages: identical service log analyzer and JSON report generator ranked by SLOC, non-whitespace bytes, and lexical tokens."
+  canonicalPath="/conciseness/"
+>
+  <main id="main-content" class="page" tabindex="-1">
+    <p class="breadcrumb"><a href="/">langbench.org</a> / Code Conciseness</p>
+
+    <section class="hero" aria-labelledby="concise-title">
+      <div class="hero-top">
+        <div>
+          <h1 id="concise-title">Equal-Program Code Conciseness</h1>
+          <p class="hero-sub">
+            Every language implements the same practical CSV log analyzer and JSON report generator from <code>stdin</code>, judged by clean, idiomatic lines of code with exact byte-for-byte output parity.
+          </p>
+        </div>
+        <span class="meta-count mono" id="concise-summary">{entries.length} languages · 20/20 exact parity · lower is more concise</span>
+      </div>
+
+      <div class="spec-strip" role="region" aria-label="Conciseness test specification">
+        <span class="spec-item"><strong>Program</strong> <span class="mono">{task?.id}: {task?.name}</span></span>
+        <span class="spec-sep" aria-hidden="true">·</span>
+        <span class="spec-item"><strong>Input</strong> <span class="mono">{task?.input_lines} lines ({task?.input_bytes?.toLocaleString()} B) on stdin</span></span>
+        <span class="spec-sep" aria-hidden="true">·</span>
+        <span class="spec-item"><strong>Primary Metric</strong> <span class="mono">SLOC (comment-stripped, non-blank)</span></span>
+        <span class="spec-sep" aria-hidden="true">·</span>
+        <span class="spec-item"><strong>Control</strong> <span class="mono">C = {task?.c_sloc} SLOC (1.00x)</span></span>
+      </div>
+    </section>
+
+    <section class="panel" id="conciseness-rankings" aria-label="Code conciseness rankings">
+      <div class="panel-toolbar">
+        <div class="scope-tabs" id="metric-tabs" role="group" aria-label="Conciseness metric">
+          <button type="button" class="tab-btn" data-metric="sloc" aria-pressed="true">SLOC (Lines)</button>
+          <button type="button" class="tab-btn" data-metric="non_ws_bytes" aria-pressed="false">Non-WS Bytes</button>
+          <button type="button" class="tab-btn" data-metric="tokens" aria-pressed="false">Tokens</button>
+          <button type="button" class="tab-btn" data-metric="raw_lines" aria-pressed="false">Raw Lines</button>
+        </div>
+
+        <div class="toolbar-right">
+          <div class="control-group">
+            <label for="concise-tier">Tier</label>
+            <select id="concise-tier">
+              <option value="all">All Tiers</option>
+              <option value="Native AOT">Native AOT</option>
+              <option value="Managed / JIT">Managed / JIT</option>
+              <option value="Scripting">Scripting</option>
+            </select>
+          </div>
+
+          <search class="search-box">
+            <label for="concise-search" class="visually-hidden">Filter languages</label>
+            <input id="concise-search" type="search" placeholder="Filter language...">
+          </search>
+        </div>
+      </div>
+
+      <div tabindex="0" role="region" aria-labelledby="concise-caption" class="table-wrapper">
+        <table id="concise-table" class="data-table">
+          <caption id="concise-caption" class="visually-hidden">Equal-program code conciseness leaderboard across 20 languages</caption>
+          <thead>
+            <tr>
+              <th scope="col">#</th>
+              <th scope="col">Language</th>
+              <th scope="col" id="primary-metric-col">SLOC (Lower = Shorter)</th>
+              <th scope="col" class="num">vs C</th>
+              <th scope="col" class="num">Non-WS Bytes</th>
+              <th scope="col" class="num">Tokens</th>
+              <th scope="col" class="num">Raw Lines</th>
+              <th scope="col">Tier</th>
+              <th scope="col">Source</th>
+            </tr>
+          </thead>
+          <tbody id="concise-tbody">
+            {entries.map((e) => (
+              <tr
+                class={e.is_control ? "control-row" : undefined}
+                data-lang-id={e.id}
+                data-tier={e.tier}
+                data-search={`${e.name} ${e.id} ${e.tier}`.toLowerCase()}
+                data-sloc={e.sloc}
+                data-non_ws_bytes={e.non_ws_bytes}
+                data-tokens={e.tokens}
+                data-raw_lines={e.raw_lines}
+              >
+                <td class="rank-cell">
+                  <span class="rank-badge" data-cell="rank" data-rank={e.rank}>{e.rank}</span>
+                </td>
+                <th scope="row">
+                  <span class="lang-cell">
+                    <a class="lang-link" href={`/languages/${e.id}/`}>
+                      <LangIcon id={e.id} size={24} />
+                      <span class="lang-name">{e.name}</span>
+                    </a>
+                    {e.is_control && <span class="control-tag">Control</span>}
+                  </span>
+                </th>
+                <td data-cell="primary">
+                  <div class="bar-cell">
+                    <span class={`bar-val${e.is_control ? " is-baseline" : ""}`} data-val="primary">{e.sloc}</span>
+                    <span class="bar-track" aria-hidden="true">
+                      <span class="bar-fill" data-bar="primary" style={`width:${barPct(e.sloc, maxSloc).toFixed(1)}%;background:${e.color}`}></span>
+                    </span>
+                  </div>
+                </td>
+                <td class="num" data-cell="ratio">{e.sloc_vs_c != null ? `${e.sloc_vs_c.toFixed(2)}x` : "N/A"}</td>
+                <td class="num mono">{e.non_ws_bytes.toLocaleString()}</td>
+                <td class="num mono">{e.tokens.toLocaleString()}</td>
+                <td class="num mono">{e.raw_lines}</td>
+                <td><span class="tier-pill">{e.tier}</span></td>
+                <td class="mono">
+                  <a href={`${site.repo}/blob/main/${e.file}`} target="_blank" rel="noopener noreferrer">prog.{e.ext}</a>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <div class="panel-foot">
+        <p>Standard idiomatic formatting only. No code golfing, semicolon packing, or external libraries. Inspect every port via the Source column.</p>
+        <p><a href="/api/conciseness">GET /api/conciseness</a> · <a href={`${site.repo}/blob/main/conciseness/01_log_report/SPEC.md`} target="_blank" rel="noopener noreferrer">SPEC.md</a></p>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section-head">
+        <div>
+          <h2>Program Specification &amp; Fairness Rules</h2>
+          <p class="section-desc">Why SLOC, non-whitespace bytes, and lexical tokens are reported together.</p>
+        </div>
+      </div>
+
+      <ul class="caveats-list">
+        <li><strong>Same input, exact output:</strong> Every implementation reads <code>conciseness/01_log_report/input.csv</code> from <code>stdin</code> and must print the exact compact JSON line in <code>expected.txt</code> (154 matched, 132 filtered, 14 malformed rows across 6 services).</li>
+        <li><strong>Why three metrics:</strong> Brace-heavy formatting styles (like <code>gofmt</code> or <code>v fmt</code>) add vertical lines without adding logical complexity. Switch between <strong>SLOC</strong>, <strong>Non-WS Bytes</strong>, and <strong>Tokens</strong> above to compare verbosity independently of line-wrapping style.</li>
+        <li><strong>Anti-golf checks:</strong> Every source file is checked by <code>scripts/conciseness.py</code> for exact output parity, comment stripping, and readable line lengths (&le; 140 chars).</li>
+        <li><strong>Separate from speed rankings:</strong> This test judges expressiveness and correctness only, not execution speed. See <a href="/methodology/">Methodology</a> for details.</li>
+      </ul>
+    </section>
+  </main>
+
+  <script is:inline>
+    (() => {
+      const tbody = document.getElementById("concise-tbody");
+      const tabs = document.getElementById("metric-tabs");
+      const tierSelect = document.getElementById("concise-tier");
+      const searchInput = document.getElementById("concise-search");
+      const colLabel = document.getElementById("primary-metric-col");
+      const summaryEl = document.getElementById("concise-summary");
+      if (!tbody) return;
+
+      const metricLabels = {
+        sloc: "SLOC (Lower = Shorter)",
+        non_ws_bytes: "Non-WS Bytes (Lower = Shorter)",
+        tokens: "Tokens (Lower = Shorter)",
+        raw_lines: "Raw Lines (Lower = Shorter)",
+      };
+
+      const rows = Array.from(tbody.rows);
+      let metric = "sloc";
+
+      function refresh() {
+        const tier = tierSelect?.value || "all";
+        const q = (searchInput?.value || "").trim().toLowerCase();
+        const cRow = rows.find((r) => r.dataset.langId === "c");
+        const cVal = Number(cRow?.dataset[metric] || 1);
+        const maxVal = Math.max(...rows.map((r) => Number(r.dataset[metric] || 0)), 1);
+
+        const sorted = [...rows].sort((a, b) => {
+          const va = Number(a.dataset[metric] || 0);
+          const vb = Number(b.dataset[metric] || 0);
+          if (va !== vb) return va - vb;
+          return Number(a.dataset.sloc || 0) - Number(b.dataset.sloc || 0);
+        });
+
+        let visible = 0;
+        sorted.forEach((row, idx) => {
+          const val = Number(row.dataset[metric] || 0);
+          const rank = idx + 1;
+          const rankEl = row.querySelector('[data-cell="rank"]');
+          if (rankEl) {
+            rankEl.textContent = String(rank);
+            rankEl.dataset.rank = String(rank);
+          }
+          const valEl = row.querySelector('[data-val="primary"]');
+          if (valEl) valEl.textContent = val.toLocaleString();
+          const barEl = row.querySelector('[data-bar="primary"]');
+          if (barEl) barEl.style.width = `${Math.min(100, Math.max(4, (val / maxVal) * 100)).toFixed(1)}%`;
+          const ratioEl = row.querySelector('[data-cell="ratio"]');
+          if (ratioEl) ratioEl.textContent = `${(val / cVal).toFixed(2)}x`;
+
+          const matchTier = tier === "all" || row.dataset.tier === tier;
+          const matchSearch = !q || (row.dataset.search || "").includes(q);
+          row.hidden = !(matchTier && matchSearch);
+          if (!row.hidden) visible += 1;
+          tbody.appendChild(row);
+        });
+
+        if (colLabel) colLabel.textContent = metricLabels[metric];
+        if (summaryEl) summaryEl.textContent = `${visible} of ${rows.length} languages · 20/20 exact parity · sorted by ${metricLabels[metric].split(" ")[0]}`;
+      }
+
+      tabs?.querySelectorAll("button[data-metric]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          metric = btn.dataset.metric || "sloc";
+          tabs.querySelectorAll("button[data-metric]").forEach((b) =>
+            b.setAttribute("aria-pressed", b === btn ? "true" : "false")
+          );
+          refresh();
+        });
+      });
+
+      tierSelect?.addEventListener("change", refresh);
+      searchInput?.addEventListener("input", refresh);
+    })();
+  </script>
+</Base>

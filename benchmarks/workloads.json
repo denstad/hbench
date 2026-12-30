@@ -1,0 +1,102 @@
+[
+  {
+    "id": "01_sieve",
+    "name": "Odd-only bit-packed Sieve of Eratosthenes",
+    "stress_area": "Bit manipulation, L1/L2 cache bandwidth, integer loops"
+  },
+  {
+    "id": "02_nbody",
+    "name": "5-body gravitational N-body simulation",
+    "stress_area": "Tight f64 arithmetic, sqrt, register allocation"
+  },
+  {
+    "id": "03_matmul",
+    "name": "Dense 512x512 f64 matrix multiplication (i-k-j)",
+    "stress_area": "Nested loop codegen, floating-point FMA/vectorization"
+  },
+  {
+    "id": "04_mandelbrot",
+    "name": "2048x2048 Mandelbrot fractal + FNV-1a checksum",
+    "stress_area": "Branch-heavy inner f64 loops, bit packing"
+  },
+  {
+    "id": "05_quicksort",
+    "name": "Iterative Hoare quicksort + insertion cutoff (u64)",
+    "stress_area": "Branch prediction, indirect swaps, partitioning"
+  },
+  {
+    "id": "06_sha256",
+    "name": "Pure-language streaming SHA-256 over 128 MiB",
+    "stress_area": "32-bit rotates, unrolled compression loops, endian loads"
+  },
+  {
+    "id": "07_hashmap",
+    "name": "Open-addressing linear-probing hash table churn",
+    "stress_area": "Random memory access, hashing, probing, tombstones"
+  },
+  {
+    "id": "08_binary_trees",
+    "name": "Heap-allocated binary tree churn (depth 4..16)",
+    "stress_area": "Allocator and GC throughput across manual, arena, ownership, and managed runtimes"
+  },
+  {
+    "id": "09_json_parse",
+    "name": "Recursive-descent JSON parser over synthetic records",
+    "stress_area": "Byte scanning, string/number parsing, recursion"
+  },
+  {
+    "id": "10_dijkstra",
+    "name": "Sparse directed graph shortest paths (200k nodes)",
+    "stress_area": "Binary min-heap, irregular graph traversal, dynamic buffers"
+  },
+  {
+    "id": "11_fft",
+    "name": "In-place radix-2 Cooley-Tukey 1D FFT (N = 262,144, 12 passes)",
+    "stress_area": "Complex f64 butterfly loops, bit-reversal, sin/cos"
+  },
+  {
+    "id": "12_raytrace",
+    "name": "512x512 3D sphere + checkerboard plane ray tracer (4 bounces)",
+    "stress_area": "Value struct math, branching, ray/sphere intersections"
+  },
+  {
+    "id": "13_lz77",
+    "name": "Hash-table LZ77 compression + decompression over 16 MiB",
+    "stress_area": "Byte matching, sliding-window copies, hash table updates"
+  },
+  {
+    "id": "14_blake3",
+    "name": "Pure-language streaming BLAKE3 Merkle-tree hashing over 128 MiB",
+    "stress_area": "32-bit ARX quarter-rounds, stack Merkle reduction"
+  },
+  {
+    "id": "15_regex_nfa",
+    "name": "29-state Thompson NFA bytecode VM across 400,000 lines",
+    "stress_area": "Small state-set simulation, switch dispatch, byte scans"
+  },
+  {
+    "id": "16_mt_mandelbrot",
+    "name": "Multi-threaded 4096x4096 Mandelbrot fractal (16 workers)",
+    "stress_area": "Parallel f64 loops, bit packing, worker scaling"
+  },
+  {
+    "id": "17_mt_matmul",
+    "name": "Multi-threaded 1024x1024 f64 matrix multiply (16 workers)",
+    "stress_area": "Parallel row-strip compute, memory bandwidth"
+  },
+  {
+    "id": "18_mt_raytrace",
+    "name": "Multi-threaded 1024x1024 4x4 SSAA ray tracer (16 workers)",
+    "stress_area": "Parallel FP math, branching, ray intersections"
+  },
+  {
+    "id": "19_mt_blake3",
+    "name": "Multi-threaded BLAKE3 over 256 MiB (64 tasks, 16 workers)",
+    "stress_area": "Parallel ARX hashing, Merkle tree reduction"
+  },
+  {
+    "id": "20_mt_binary_trees",
+    "name": "Multi-threaded binary tree churn (depth 4..16, 16 workers)",
+    "stress_area": "Multi-threaded allocator and GC throughput"
+  }
+]

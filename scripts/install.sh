@@ -170,6 +170,10 @@ chmod 755 "$PREFIX/bin/hlbench" "$PREFIX/bin/hlbench-gui"
 
 rm -rf "$PREFIX/share/hbench/benchmarks"
 cp -R "$SRC_DIR/benchmarks" "$PREFIX/share/hbench/benchmarks"
+if [ -d "$SRC_DIR/conciseness" ]; then
+  rm -rf "$PREFIX/share/hbench/conciseness"
+  cp -R "$SRC_DIR/conciseness" "$PREFIX/share/hbench/conciseness"
+fi
 
 LAUNCHER_MSG=""
 if [ "$OS" = "darwin" ]; then
@@ -199,9 +203,9 @@ if [ "$OS" = "darwin" ]; then
   <key>CFBundleIdentifier</key>
   <string>io.github.hlangdev.hbench</string>
   <key>CFBundleVersion</key>
-  <string>0.6.0</string>
+  <string>0.6.1</string>
   <key>CFBundleShortVersionString</key>
-  <string>0.6.0</string>
+  <string>0.6.1</string>
   <key>CFBundleExecutable</key>
   <string>hlbench-gui</string>
   <key>CFBundlePackageType</key>

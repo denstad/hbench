@@ -30,13 +30,13 @@ const { workloads, site } = data;
         </li>
         <li>
           <span class="step-num">02</span>
-          <h3>Add your port</h3>
-          <p>Write <code>benchmarks/&lt;NN_name&gt;/bench.&lt;ext&gt;</code> using the same constants, SplitMix64 PRNG, and <code>RESULT=...</code> line.</p>
+          <h3>Add your ports</h3>
+          <p>Write <code>benchmarks/&lt;NN_name&gt;/bench.&lt;ext&gt;</code> and <code>conciseness/01_log_report/prog.&lt;ext&gt;</code> using the same constants and exact <code>RESULT=...</code> output.</p>
         </li>
         <li>
           <span class="step-num">03</span>
-          <h3>Check parity</h3>
-          <p>Wire compilation in <code>scripts/run.py</code> and run <code>python3 scripts/run.py --langs &lt;id&gt; --check-only</code>.</p>
+          <h3>Check parity (Linux, macOS, FreeBSD, or Windows)</h3>
+          <p>Wire compilation in <code>scripts/run.py</code> and run <code>python3 scripts/run.py --langs &lt;id&gt; --check-only</code> plus <code>scripts/conciseness.py --langs &lt;id&gt; --check-only</code> (or via PowerShell on Windows).</p>
         </li>
         <li>
           <span class="step-num">04</span>

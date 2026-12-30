@@ -39,6 +39,10 @@ install: build
 	install -m 755 build/hlbench-gui "$(DESTDIR)$(PREFIX)/bin/hlbench-gui"
 	rm -rf "$(DESTDIR)$(PREFIX)/share/hbench/benchmarks"
 	cp -R benchmarks "$(DESTDIR)$(PREFIX)/share/hbench/benchmarks"
+	@if [ -d conciseness ]; then \
+		rm -rf "$(DESTDIR)$(PREFIX)/share/hbench/conciseness"; \
+		cp -R conciseness "$(DESTDIR)$(PREFIX)/share/hbench/conciseness"; \
+	fi
 	sed -e "s|^TryExec=.*|TryExec=$(PREFIX)/bin/hlbench-gui|" \
 	    -e "s|^Exec=.*|Exec=$(PREFIX)/bin/hlbench-gui|" \
 	    assets/hlbench-gui.desktop > "$(DESTDIR)$(PREFIX)/share/applications/hlbench-gui.desktop"
