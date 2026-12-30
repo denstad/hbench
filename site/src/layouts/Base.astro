@@ -32,6 +32,11 @@ const isCurrent = (path: string) =>
   </script>
   <script is:inline blocking="render">
     (() => {
+      if (!("onpagereveal" in window)) {
+        document.documentElement.classList.add("no-cdvt");
+        return;
+      }
+
       const ORDER = ["/", "/memory/", "/conciseness/", "/workloads/", "/methodology/", "/submit/"];
       const norm = (p) => (p.endsWith("/") ? p : `${p}/`);
       const isDetail = (p) => p.startsWith("/languages/") || (p.startsWith("/workloads/") && p !== "/workloads/");
@@ -62,20 +67,28 @@ const isCurrent = (path: string) =>
         applyType(ev.viewTransition, ev.activation.from?.url || location.href, ev.activation.entry?.url);
       });
 
-      window.addEventListener("pagereveal", async (ev) => {
+      window.addEventListener("pagereveal", (ev) => {
         if (!ev.viewTransition) return;
-        document.documentElement.classList.add("vt-active");
         const fromUrl = window.navigation?.activation?.from?.url;
         const toUrl = window.navigation?.activation?.entry?.url || location.href;
         applyType(ev.viewTransition, fromUrl, toUrl);
-        try {
-          await ev.viewTransition.finished;
-        } catch (_) {
-        } finally {
-          document.documentElement.classList.remove("vt-active");
-        }
       });
     })();
+  </script>
+  <script type="speculationrules" is:inline>
+    {
+      "prerender": [
+        {
+          "where": {
+            "and": [
+              { "href_matches": "/*" },
+              { "not": { "href_matches": "/api/*" } }
+            ]
+          },
+          "eagerness": "moderate"
+        }
+      ]
+    }
   </script>
   <title>{title}</title>
   <meta name="description" content={description}>
@@ -106,12 +119,30 @@ const isCurrent = (path: string) =>
       </a>
 
       <nav class="topnav" aria-label="Primary">
-        <a href="/" aria-current={isCurrent("/") ? "page" : undefined}>Rankings</a>
-        <a href="/memory/" aria-current={isCurrent("/memory/") ? "page" : undefined}>Memory</a>
-        <a href="/conciseness/" aria-current={isCurrent("/conciseness/") ? "page" : undefined}>Conciseness</a>
-        <a href="/workloads/" aria-current={isCurrent("/workloads/") ? "page" : undefined}>Workloads</a>
-        <a href="/methodology/" aria-current={isCurrent("/methodology/") ? "page" : undefined}>Methodology</a>
-        <a href="/submit/" aria-current={isCurrent("/submit/") ? "page" : undefined}>Submit</a>
+        <a href="/" aria-current={isCurrent("/") ? "page" : undefined}>
+          {isCurrent("/") && <span class="nav-pill-bg" aria-hidden="true"></span>}
+          <span class="nav-label">Rankings</span>
+        </a>
+        <a href="/memory/" aria-current={isCurrent("/memory/") ? "page" : undefined}>
+          {isCurrent("/memory/") && <span class="nav-pill-bg" aria-hidden="true"></span>}
+          <span class="nav-label">Memory</span>
+        </a>
+        <a href="/conciseness/" aria-current={isCurrent("/conciseness/") ? "page" : undefined}>
+          {isCurrent("/conciseness/") && <span class="nav-pill-bg" aria-hidden="true"></span>}
+          <span class="nav-label">Conciseness</span>
+        </a>
+        <a href="/workloads/" aria-current={isCurrent("/workloads/") ? "page" : undefined}>
+          {isCurrent("/workloads/") && <span class="nav-pill-bg" aria-hidden="true"></span>}
+          <span class="nav-label">Workloads</span>
+        </a>
+        <a href="/methodology/" aria-current={isCurrent("/methodology/") ? "page" : undefined}>
+          {isCurrent("/methodology/") && <span class="nav-pill-bg" aria-hidden="true"></span>}
+          <span class="nav-label">Methodology</span>
+        </a>
+        <a href="/submit/" aria-current={isCurrent("/submit/") ? "page" : undefined}>
+          {isCurrent("/submit/") && <span class="nav-pill-bg" aria-hidden="true"></span>}
+          <span class="nav-label">Submit</span>
+        </a>
       </nav>
 
       <div class="top-actions">
