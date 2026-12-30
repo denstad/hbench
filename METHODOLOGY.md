@@ -3,9 +3,10 @@
 hbench compares these implementations on fixed synthetic workloads. Official
 published runs (recorded in [`BENCHMARKS.md`](BENCHMARKS.md),
 `results/3pass_20lang.json`, and [langbench.org](https://langbench.org)) are
-tested on an **AMD Ryzen 9 7950X on Linux (`x86_64`)**. Results apply to the
-selected compiler versions, flags, machine, and measurement mode, and do not
-establish a universal ranking of languages.
+tested on an **AMD Ryzen 9 7950X on Linux (`x86_64`)**. **Synthetic
+microbenchmarks are not indicative of real-world application performance.**
+Results apply only to the selected compiler versions, flags, machine, and
+measurement mode, and do not establish a universal ranking of languages.
 
 ## Correctness
 

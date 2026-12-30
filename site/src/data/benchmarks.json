@@ -7,6 +7,7 @@
     "license": "BSD-3-Clause"
   },
   "run": {
+    "build_id": "12-29-26",
     "passes": 3,
     "cold_warmup_per_pass": 1,
     "cold_runs_per_pass": 3,
@@ -21,8 +22,7 @@
     "cpu": "AMD Ryzen 9 7950X 16-Core Processor",
     "os": "linux x86_64",
     "parity": "20/20 exact RESULT= parity across all 20 languages",
-    "disclaimer": "Synthetic microbenchmarks from one Linux x86_64 machine and one toolchain snapshot. Real applications vary by workload, hardware, OS, and compiler flags.",
-    "build_id": "12-29-26"
+    "disclaimer": "Synthetic microbenchmarks are not indicative of real-world application performance. Results reflect one Linux x86_64 machine (AMD Ryzen 9 7950X) and one toolchain snapshot; real applications vary by architecture, I/O, libraries, hardware, OS, and compiler flags."
   },
   "caveats": [
     "Cold runs measure full process lifetime, including startup, runtime init, and JIT warmup.",

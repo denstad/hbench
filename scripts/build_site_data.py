@@ -278,7 +278,7 @@ def build_dataset(snapshot: dict) -> dict:
             "cpu": snapshot["cpu"],
             "os": snapshot["platform"],
             "parity": f"{len(workloads)}/{len(workloads)} exact RESULT= parity across all {len(lang_records)} languages",
-            "disclaimer": "Synthetic microbenchmarks from one Linux x86_64 machine and one toolchain snapshot. Real applications vary by workload, hardware, OS, and compiler flags.",
+            "disclaimer": "Synthetic microbenchmarks are not indicative of real-world application performance. Results reflect one Linux x86_64 machine (AMD Ryzen 9 7950X) and one toolchain snapshot; real applications vary by architecture, I/O, libraries, hardware, OS, and compiler flags.",
         },
         "caveats": [
             "Cold runs measure full process lifetime, including startup, runtime init, and JIT warmup.",

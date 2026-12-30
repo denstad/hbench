@@ -173,9 +173,13 @@ const barPct = (ratio: number) => Math.min(100, Math.max(4, (Math.log(Math.max(r
 
       <div class="panel-foot">
         <p class="wasm-badge" id="wasm-status">Static HTML baseline (loading langbench_core.wasm...)</p>
-        <p>Lower ratio / higher score is faster. Cold-process medians include runtime startup — see <a href="/methodology/">Methodology</a> for details and steady-state runs.</p>
+        <p>Lower ratio / higher score is faster. Cold-process medians include runtime startup — see <a href="/methodology/">Methodology</a> for steady-state runs.</p>
       </div>
     </section>
+
+    <p class="site-disclaimer" role="note">
+      <strong>Disclaimer:</strong> Synthetic microbenchmarks are not indicative of real-world application performance. Results reflect fixed single- and multi-threaded kernels on one Linux x86_64 machine (AMD Ryzen 9 7950X); production workloads depend heavily on architecture, I/O, libraries, hardware, and compiler settings.
+    </p>
 
     <div class="quick-links">
       <a class="quick-card" href="/workloads/">

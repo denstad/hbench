@@ -552,6 +552,20 @@ code {
   margin: 0;
 }
 
+.site-disclaimer {
+  margin: 16px 0 0;
+  padding: 11px 16px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--rule);
+  background: var(--surface);
+  font-size: 0.82rem;
+  color: var(--ink-muted);
+}
+
+.site-disclaimer strong {
+  color: var(--ink);
+}
+
 /* Sections */
 .section {
   padding-block: 32px;

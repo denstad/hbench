@@ -19,6 +19,9 @@ const { languages, workloads, run, caveats, steady, site } = data;
         <p class="intro-lead">
           How langbench.org measures all {languages.length} languages on an <strong>AMD Ryzen 9 7950X running Linux (x86_64)</strong>, why <strong>{run.control_label}</strong> is the fixed control, and how scores are calculated without favoring any language family.
         </p>
+        <p class="site-disclaimer" role="note">
+          <strong>Disclaimer:</strong> Synthetic microbenchmarks are not indicative of real-world application performance. Use these numbers to inspect compiler codegen and runtime behavior on fixed kernels, not as a proxy for full production software.
+        </p>
         <div class="action-row" style="margin-block-start:14px">
           <a class="btn small" href="/">Back to rankings</a>
           <a class="btn small" href={`${site.repo}/blob/main/METHODOLOGY.md`} target="_blank" rel="noopener noreferrer">METHODOLOGY.md on GitHub</a>
