@@ -10,11 +10,16 @@ and site/public/data.json from results/3pass_20lang.json + benchmarks/workloads.
 from __future__ import annotations
 
 import argparse
+import csv
+import gzip
+import hashlib
+import io
 import json
 import math
 import re
 import statistics
 import sys
+import tarfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -398,6 +403,189 @@ def build_dataset(snapshot: dict) -> dict:
     }
 
 
+FILE_DESCRIPTIONS = {
+    "data.json": "Combined site dataset (all suites & metadata)",
+    "3pass.json": "Raw 3-pass cold & steady timing snapshot",
+    "memory.json": "Peak RSS memory dataset (ru_maxrss KiB)",
+    "conciseness.json": "Equal-program code conciseness dataset",
+    "summary.csv": "Spreadsheet table export (Speed, Memory, Conciseness)",
+    "SHA256SUMS.txt": "SHA-256 integrity checksums for all files",
+}
+
+
+def sha256_bytes(blob: bytes) -> str:
+    return hashlib.sha256(blob).hexdigest()
+
+
+def build_summary_csv(data: dict) -> bytes:
+    buf = io.StringIO(newline="")
+    writer = csv.writer(buf, lineterminator="\n")
+    mem_by_id = {m["id"]: m for m in (data.get("memory") or {}).get("languages", [])}
+    conc_tasks = (data.get("conciseness") or {}).get("tasks") or []
+    conc_by_id = {c["id"]: c for c in (conc_tasks[0].get("entries", []) if conc_tasks else [])}
+    writer.writerow([
+        "speed_rank", "id", "name", "tier",
+        "geomean_vs_c", "score_c100", "pass_min_vs_c", "pass_max_vs_c",
+        "st_vs_c", "mt_vs_c", "compute18_vs_c", "balanced_st_mt_vs_c",
+        "fastest_in_row", "median_compile_ms", "median_size_kib",
+        "mem_rank", "mem_geomean_vs_c", "mem_median_rss_kib",
+        "concise_rank", "concise_sloc", "concise_tokens",
+        "version", "flags",
+    ])
+    for l in data["languages"]:
+        lid = l["id"]
+        m = mem_by_id.get(lid)
+        c = conc_by_id.get(lid)
+        writer.writerow([
+            l["rank_vs_c"], lid, l["name"], l["tier"],
+            l["geomean_vs_c"], l["score_c100"], l["pass_min_vs_c"], l["pass_max_vs_c"],
+            l["st_vs_c"], l["mt_vs_c"], l["compute18_vs_c"], l["balanced_st_mt_vs_c"],
+            l["fastest_in_row"], l["median_compile_ms"], l["median_size_kib"],
+            m["rank_vs_c"] if m else "",
+            m["geomean_vs_c"] if m else "",
+            m["median_rss_kib"] if m else "",
+            c["rank"] if c else "",
+            c["sloc"] if c else "",
+            c["tokens"] if c else "",
+            l.get("version", ""),
+            l.get("flags", ""),
+        ])
+    return buf.getvalue().encode("utf-8")
+
+
+def build_deterministic_tar_gz(archive_id: str, members: list[tuple[str, bytes]]) -> bytes:
+    raw = io.BytesIO()
+    with gzip.GzipFile(filename="", mode="wb", fileobj=raw, mtime=0, compresslevel=9) as gz:
+        with tarfile.open(fileobj=gz, mode="w", format=tarfile.USTAR_FORMAT) as tf:
+            for name, payload in sorted(members, key=lambda kv: kv[0]):
+                ti = tarfile.TarInfo(name=f"langbench-{archive_id}/{name}")
+                ti.size = len(payload)
+                ti.mode = 0o644
+                ti.uid = 0
+                ti.gid = 0
+                ti.uname = ""
+                ti.gname = ""
+                ti.mtime = 0
+                tf.addfile(ti, io.BytesIO(payload))
+    return raw.getvalue()
+
+
+def build_archive() -> dict | None:
+    arch_src = ROOT / "results" / "archive"
+    meta_path = arch_src / "builds.json"
+    if not meta_path.is_file():
+        return None
+
+    meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    pub_arch = ROOT / "site" / "public" / "archive"
+    pub_arch.mkdir(parents=True, exist_ok=True)
+    src_data = ROOT / "site" / "src" / "data"
+    src_data.mkdir(parents=True, exist_ok=True)
+
+    manifest_builds = []
+    for entry in meta["builds"]:
+        bid = entry["id"]
+        in_dir = arch_src / bid
+        out_dir = pub_arch / bid
+        out_dir.mkdir(parents=True, exist_ok=True)
+
+        data_bytes = (in_dir / "data.json").read_bytes()
+        data_obj = json.loads(data_bytes.decode("utf-8"))
+        summary_csv = build_summary_csv(data_obj)
+
+        file_blobs: list[tuple[str, bytes]] = []
+        for fname in entry["files"]:
+            file_blobs.append((fname, (in_dir / fname).read_bytes()))
+        file_blobs.append(("summary.csv", summary_csv))
+
+        checksum_lines = [f"{sha256_bytes(blob)}  {fname}" for fname, blob in file_blobs]
+        sums_bytes = ("\n".join(checksum_lines) + "\n").encode("utf-8")
+        file_blobs.append(("SHA256SUMS.txt", sums_bytes))
+
+        bundle_bytes = build_deterministic_tar_gz(bid, file_blobs)
+        bundle_name = f"langbench-{bid}.tar.gz"
+
+        files_meta = []
+        for fname, blob in file_blobs:
+            (out_dir / fname).write_bytes(blob)
+            files_meta.append({
+                "name": fname,
+                "url": f"/archive/{bid}/{fname}",
+                "download_name": f"langbench-{bid}-{fname}",
+                "description": FILE_DESCRIPTIONS.get(fname, fname),
+                "bytes": len(blob),
+                "sha256": sha256_bytes(blob),
+            })
+
+        (out_dir / bundle_name).write_bytes(bundle_bytes)
+
+        run_info = data_obj.get("run", {})
+        langs = data_obj.get("languages", [])
+        mem = data_obj.get("memory")
+        conc = data_obj.get("conciseness")
+        conc_entries = ((conc or {}).get("tasks") or [{}])[0].get("entries", []) if conc else []
+
+        top_speed = [
+            {"id": l["id"], "name": l["name"], "geomean_vs_c": l["geomean_vs_c"], "score_c100": l["score_c100"]}
+            for l in langs[:3]
+        ]
+        top_memory = [
+            {"id": m["id"], "name": m["name"], "geomean_vs_c": m["geomean_vs_c"], "median_rss_kib": m["median_rss_kib"]}
+            for m in ((mem or {}).get("languages") or [])[:3]
+        ]
+        top_concise = [
+            {"id": c["id"], "name": c["name"], "sloc": c["sloc"], "tokens": c["tokens"]}
+            for c in conc_entries[:3]
+        ]
+        h_lang = next((l for l in langs if l["id"] == "h"), None)
+        hv_lang = next((l for l in langs if l["id"] == "hv"), None)
+
+        manifest_builds.append({
+            "id": bid,
+            "build_id": entry.get("build_id", run_info.get("build_id", "")),
+            "date": entry["date"],
+            "title": entry["title"],
+            "label": entry.get("label", "Archived"),
+            "is_current": bool(entry.get("is_current", False)),
+            "summary": entry.get("summary", ""),
+            "cpu": run_info.get("cpu", "AMD Ryzen 9 7950X 16-Core Processor"),
+            "os": run_info.get("os", "linux x86_64"),
+            "language_count": len(langs),
+            "workload_count": len(data_obj.get("workloads", [])),
+            "cold_samples": run_info.get("total_cold_samples", 0),
+            "steady_samples": run_info.get("total_steady_samples", 0),
+            "memory_samples": (mem or {}).get("total_samples", 0),
+            "has_memory": bool(mem),
+            "has_conciseness": bool(conc),
+            "top_speed": top_speed,
+            "top_memory": top_memory,
+            "top_concise": top_concise,
+            "h_summary": {"rank": h_lang["rank_vs_c"], "geomean_vs_c": h_lang["geomean_vs_c"], "version": h_lang.get("version", "")} if h_lang else None,
+            "hv_summary": {"rank": hv_lang["rank_vs_c"], "geomean_vs_c": hv_lang["geomean_vs_c"], "version": hv_lang.get("version", "")} if hv_lang else None,
+            "bundle": {
+                "name": bundle_name,
+                "url": f"/archive/{bid}/{bundle_name}",
+                "bytes": len(bundle_bytes),
+                "sha256": sha256_bytes(bundle_bytes),
+            },
+            "files": files_meta,
+            "release_url": entry.get("release_url"),
+            "source_tarball_url": entry.get("source_tarball_url"),
+        })
+
+    manifest = {
+        "schema_version": 1,
+        "site": "langbench.org",
+        "builds": manifest_builds,
+        "older_releases": meta.get("older_releases", []),
+    }
+    manifest_text = json.dumps(manifest, indent=2, ensure_ascii=False) + "\n"
+    (pub_arch / "manifest.json").write_text(manifest_text, encoding="utf-8")
+    (src_data / "archive.json").write_text(manifest_text, encoding="utf-8")
+    print(f"Built build archive ({len(manifest_builds)} builds, {len(manifest_text)} B manifest).")
+    return manifest
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--ingest-dir", type=Path, default=None, help="Directory with cold_pass{1..3}.json and steady_pass{1..3}.json")
@@ -423,6 +611,7 @@ def main() -> int:
         f"{len(dataset['workloads'])} workloads, {dataset['run']['total_cold_samples']} cold samples, "
         f"{dataset['run']['total_steady_samples']} steady samples."
     )
+    build_archive()
     return 0
 
 

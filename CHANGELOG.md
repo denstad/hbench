@@ -4,6 +4,9 @@ All notable changes and recorded benchmark samples for `hbench` are documented i
 
 ## [Unreleased]
 
+### Added
+- **Build Archive tab & downloads (`langbench.org/archive/`, `GET /api/archive`, `results/archive/`, `site/public/archive/`):** Added an immutable archive of published `langbench.org` benchmark builds (`v0.6.2` / Build `12-30-26`, `v0.6.1` / Build `12-29-26`, and `v0.6.0` launch / Build `12-29-26`) generated deterministically by `scripts/build_site_data.py` with downloadable `data.json`, `3pass.json`, `memory.json`, `conciseness.json`, spreadsheet `summary.csv`, `SHA256SUMS.txt`, and gzipped `langbench-<version>.tar.gz` bundles, plus copyable SHA-256 checksums, a client-side two-build comparison table, and links to earlier pre-website CLI releases (`v0.5.0`–`v0.2.1`).
+
 ## [0.6.2] - 2026-12-30
 
 ### Added

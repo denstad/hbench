@@ -1,0 +1,421 @@
+{
+  "schema_version": 1,
+  "site": "langbench.org",
+  "builds": [
+    {
+      "id": "v0.6.2",
+      "build_id": "12-30-26",
+      "date": "2026-12-30",
+      "title": "Build 12-30-26 (v0.6.2)",
+      "label": "Current",
+      "is_current": true,
+      "summary": "Expanded from 20 to 32 ranked languages with full 3-pass cold timing, steady-state, Peak RSS memory, and equal-program conciseness datasets. Renamed the main tab to Speed and raised H WASM capacity to 64 languages.",
+      "cpu": "AMD Ryzen 9 7950X 16-Core Processor",
+      "os": "linux x86_64",
+      "language_count": 32,
+      "workload_count": 20,
+      "cold_samples": 5760,
+      "steady_samples": 1200,
+      "memory_samples": 1920,
+      "has_memory": true,
+      "has_conciseness": true,
+      "top_speed": [
+        {
+          "id": "koru",
+          "name": "Koru",
+          "geomean_vs_c": 0.9056,
+          "score_c100": 110.4
+        },
+        {
+          "id": "zig",
+          "name": "Zig",
+          "geomean_vs_c": 0.9805,
+          "score_c100": 102.0
+        },
+        {
+          "id": "h",
+          "name": "H",
+          "geomean_vs_c": 0.9825,
+          "score_c100": 101.8
+        }
+      ],
+      "top_memory": [
+        {
+          "id": "metl",
+          "name": "Metal",
+          "geomean_vs_c": 0.7239,
+          "median_rss_kib": 5014
+        },
+        {
+          "id": "mach",
+          "name": "Mach",
+          "geomean_vs_c": 0.7933,
+          "median_rss_kib": 5016
+        },
+        {
+          "id": "koru",
+          "name": "Koru",
+          "geomean_vs_c": 0.923,
+          "median_rss_kib": 5712
+        }
+      ],
+      "top_concise": [
+        {
+          "id": "fs",
+          "name": "F#",
+          "sloc": 64,
+          "tokens": 585
+        },
+        {
+          "id": "rb",
+          "name": "Ruby",
+          "sloc": 65,
+          "tokens": 434
+        },
+        {
+          "id": "hs",
+          "name": "Haskell",
+          "sloc": 69,
+          "tokens": 735
+        }
+      ],
+      "h_summary": {
+        "rank": 3,
+        "geomean_vs_c": 0.9825,
+        "version": "hlc 0.5.4"
+      },
+      "hv_summary": {
+        "rank": 4,
+        "geomean_vs_c": 0.9859,
+        "version": "hvc 0.1.2"
+      },
+      "bundle": {
+        "name": "langbench-v0.6.2.tar.gz",
+        "url": "/archive/v0.6.2/langbench-v0.6.2.tar.gz",
+        "bytes": 66478,
+        "sha256": "0d021a326d9fc6f5d6a5881a1738cfdf89c505ef8d4f68367d01e66188e50932"
+      },
+      "files": [
+        {
+          "name": "data.json",
+          "url": "/archive/v0.6.2/data.json",
+          "download_name": "langbench-v0.6.2-data.json",
+          "description": "Combined site dataset (all suites & metadata)",
+          "bytes": 156623,
+          "sha256": "4414549ca527d482dd22418a6ecae4fd75d0e9abbeb764edbac0f56c0ded8dfe"
+        },
+        {
+          "name": "3pass.json",
+          "url": "/archive/v0.6.2/3pass.json",
+          "download_name": "langbench-v0.6.2-3pass.json",
+          "description": "Raw 3-pass cold & steady timing snapshot",
+          "bytes": 66589,
+          "sha256": "37572ef33c81ea6f232c9a3804b0ca42d6e074f134cd76abc3342d33acee5129"
+        },
+        {
+          "name": "memory.json",
+          "url": "/archive/v0.6.2/memory.json",
+          "download_name": "langbench-v0.6.2-memory.json",
+          "description": "Peak RSS memory dataset (ru_maxrss KiB)",
+          "bytes": 58367,
+          "sha256": "30ec6d46ecbc0cec3cd9bd31d7033b916739806650fbd52d73d30f6a946fcb9c"
+        },
+        {
+          "name": "conciseness.json",
+          "url": "/archive/v0.6.2/conciseness.json",
+          "download_name": "langbench-v0.6.2-conciseness.json",
+          "description": "Equal-program code conciseness dataset",
+          "bytes": 14951,
+          "sha256": "469a5d47ef1a6a2ac4a9d8290a10cf2ecc35bd87e34411bdca108f5f5b67bb99"
+        },
+        {
+          "name": "summary.csv",
+          "url": "/archive/v0.6.2/summary.csv",
+          "download_name": "langbench-v0.6.2-summary.csv",
+          "description": "Spreadsheet table export (Speed, Memory, Conciseness)",
+          "bytes": 5853,
+          "sha256": "392abc4aa55d79276dc20671f1a3b4275a72f116a26cb8b3bf88405040b7323d"
+        },
+        {
+          "name": "SHA256SUMS.txt",
+          "url": "/archive/v0.6.2/SHA256SUMS.txt",
+          "download_name": "langbench-v0.6.2-SHA256SUMS.txt",
+          "description": "SHA-256 integrity checksums for all files",
+          "bytes": 392,
+          "sha256": "f0ed291b6a823402c571f1d5d4c002f246ac9211c02e665973d388bd3bd5d6c8"
+        }
+      ],
+      "release_url": "https://github.com/hlangdev/hbench/releases/tag/v0.6.2",
+      "source_tarball_url": "https://github.com/hlangdev/hbench/archive/refs/tags/v0.6.2.tar.gz"
+    },
+    {
+      "id": "v0.6.1",
+      "build_id": "12-29-26",
+      "date": "2026-12-29",
+      "title": "Build 12-29-26 (v0.6.1)",
+      "label": "Archived",
+      "is_current": false,
+      "summary": "20-language suite adding the standardized Peak RSS memory benchmark (1,200 kernel ru_maxrss observations) and equal-program code conciseness test (01_log_report) alongside the 3-pass cold and steady-state results.",
+      "cpu": "AMD Ryzen 9 7950X 16-Core Processor",
+      "os": "linux x86_64",
+      "language_count": 20,
+      "workload_count": 20,
+      "cold_samples": 3600,
+      "steady_samples": 1200,
+      "memory_samples": 1200,
+      "has_memory": true,
+      "has_conciseness": true,
+      "top_speed": [
+        {
+          "id": "koru",
+          "name": "Koru",
+          "geomean_vs_c": 0.8923,
+          "score_c100": 112.1
+        },
+        {
+          "id": "h",
+          "name": "H",
+          "geomean_vs_c": 0.9839,
+          "score_c100": 101.6
+        },
+        {
+          "id": "hv",
+          "name": "HV",
+          "geomean_vs_c": 0.9934,
+          "score_c100": 100.7
+        }
+      ],
+      "top_memory": [
+        {
+          "id": "metl",
+          "name": "Metal",
+          "geomean_vs_c": 0.7253,
+          "median_rss_kib": 5014
+        },
+        {
+          "id": "koru",
+          "name": "Koru",
+          "geomean_vs_c": 0.9306,
+          "median_rss_kib": 5578
+        },
+        {
+          "id": "c",
+          "name": "C",
+          "geomean_vs_c": 1.0,
+          "median_rss_kib": 6372
+        }
+      ],
+      "top_concise": [
+        {
+          "id": "rb",
+          "name": "Ruby",
+          "sloc": 65,
+          "tokens": 434
+        },
+        {
+          "id": "php",
+          "name": "PHP",
+          "sloc": 81,
+          "tokens": 608
+        },
+        {
+          "id": "cs",
+          "name": "C#",
+          "sloc": 87,
+          "tokens": 766
+        }
+      ],
+      "h_summary": {
+        "rank": 2,
+        "geomean_vs_c": 0.9839,
+        "version": "hlc 0.5.4"
+      },
+      "hv_summary": {
+        "rank": 3,
+        "geomean_vs_c": 0.9934,
+        "version": "hvc 0.1.2"
+      },
+      "bundle": {
+        "name": "langbench-v0.6.1.tar.gz",
+        "url": "/archive/v0.6.1/langbench-v0.6.1.tar.gz",
+        "bytes": 43712,
+        "sha256": "a9b43dade7003f443760180c1450215266f2ae652fd25b01f4525bd84e246344"
+      },
+      "files": [
+        {
+          "name": "data.json",
+          "url": "/archive/v0.6.1/data.json",
+          "download_name": "langbench-v0.6.1-data.json",
+          "description": "Combined site dataset (all suites & metadata)",
+          "bytes": 105844,
+          "sha256": "7870976b032339a85eaaf5a7a7f6fb370161d00f16d387668f74ac50c058c5e7"
+        },
+        {
+          "name": "3pass.json",
+          "url": "/archive/v0.6.1/3pass.json",
+          "download_name": "langbench-v0.6.1-3pass.json",
+          "description": "Raw 3-pass cold & steady timing snapshot",
+          "bytes": 42905,
+          "sha256": "074f39268b7266bd3e26d7a3be9eeb6ae30565e00deea1e46dca97ef9afed10c"
+        },
+        {
+          "name": "memory.json",
+          "url": "/archive/v0.6.1/memory.json",
+          "download_name": "langbench-v0.6.1-memory.json",
+          "description": "Peak RSS memory dataset (ru_maxrss KiB)",
+          "bytes": 36892,
+          "sha256": "283ecb874f7d68873d1d4e581fa2ca85e559f3b5317052b68fea37f560844e64"
+        },
+        {
+          "name": "conciseness.json",
+          "url": "/archive/v0.6.1/conciseness.json",
+          "download_name": "langbench-v0.6.1-conciseness.json",
+          "description": "Equal-program code conciseness dataset",
+          "bytes": 10000,
+          "sha256": "df5e9676277baf9107673749e7b893f6e121d3a0a13067d42ecfec83116b55cc"
+        },
+        {
+          "name": "summary.csv",
+          "url": "/archive/v0.6.1/summary.csv",
+          "download_name": "langbench-v0.6.1-summary.csv",
+          "description": "Spreadsheet table export (Speed, Memory, Conciseness)",
+          "bytes": 3668,
+          "sha256": "ad82117ffd9e83fd85b6e0d0e741051144c306256876a36532d11c4a94397937"
+        },
+        {
+          "name": "SHA256SUMS.txt",
+          "url": "/archive/v0.6.1/SHA256SUMS.txt",
+          "download_name": "langbench-v0.6.1-SHA256SUMS.txt",
+          "description": "SHA-256 integrity checksums for all files",
+          "bytes": 392,
+          "sha256": "4008c054bc3217028780edfa09615d950fa5853ecfda0c3d988b24b328bbeb6a"
+        }
+      ],
+      "release_url": "https://github.com/hlangdev/hbench/releases/tag/v0.6.1",
+      "source_tarball_url": "https://github.com/hlangdev/hbench/archive/refs/tags/v0.6.1.tar.gz"
+    },
+    {
+      "id": "v0.6.0",
+      "build_id": "12-29-26",
+      "date": "2026-12-29",
+      "title": "Build 12-29-26 Launch (v0.6.0)",
+      "label": "Archived",
+      "is_current": false,
+      "summary": "Initial langbench.org launch dataset covering 20 languages across all 20 workloads with 3-pass cold timing (3,600 samples) and steady-state runs (1,200 samples), prior to memory and conciseness suites.",
+      "cpu": "AMD Ryzen 9 7950X 16-Core Processor",
+      "os": "linux x86_64",
+      "language_count": 20,
+      "workload_count": 20,
+      "cold_samples": 3600,
+      "steady_samples": 1200,
+      "memory_samples": 0,
+      "has_memory": false,
+      "has_conciseness": false,
+      "top_speed": [
+        {
+          "id": "koru",
+          "name": "Koru",
+          "geomean_vs_c": 0.8923,
+          "score_c100": 112.1
+        },
+        {
+          "id": "h",
+          "name": "H",
+          "geomean_vs_c": 0.9839,
+          "score_c100": 101.6
+        },
+        {
+          "id": "hv",
+          "name": "HV",
+          "geomean_vs_c": 0.9934,
+          "score_c100": 100.7
+        }
+      ],
+      "top_memory": [],
+      "top_concise": [],
+      "h_summary": {
+        "rank": 2,
+        "geomean_vs_c": 0.9839,
+        "version": "hlc 0.5.4"
+      },
+      "hv_summary": {
+        "rank": 3,
+        "geomean_vs_c": 0.9934,
+        "version": "hvc 0.1.2"
+      },
+      "bundle": {
+        "name": "langbench-v0.6.0.tar.gz",
+        "url": "/archive/v0.6.0/langbench-v0.6.0.tar.gz",
+        "bytes": 28004,
+        "sha256": "9d97c35c70cb1e5723d11c9c627306ba23ce741d50af9c9287d1cd1f5e2ffea9"
+      },
+      "files": [
+        {
+          "name": "data.json",
+          "url": "/archive/v0.6.0/data.json",
+          "download_name": "langbench-v0.6.0-data.json",
+          "description": "Combined site dataset (all suites & metadata)",
+          "bytes": 66603,
+          "sha256": "0ba960f0c8dfff235d50bf9cb24744b8ada91f0392b5d6350c8c5013f801fed0"
+        },
+        {
+          "name": "3pass.json",
+          "url": "/archive/v0.6.0/3pass.json",
+          "download_name": "langbench-v0.6.0-3pass.json",
+          "description": "Raw 3-pass cold & steady timing snapshot",
+          "bytes": 42905,
+          "sha256": "074f39268b7266bd3e26d7a3be9eeb6ae30565e00deea1e46dca97ef9afed10c"
+        },
+        {
+          "name": "summary.csv",
+          "url": "/archive/v0.6.0/summary.csv",
+          "download_name": "langbench-v0.6.0-summary.csv",
+          "description": "Spreadsheet table export (Speed, Memory, Conciseness)",
+          "bytes": 3278,
+          "sha256": "d837934a85ea622ce4a901d4e03ea5a5d5f6e488023236d4174958b9388cb52a"
+        },
+        {
+          "name": "SHA256SUMS.txt",
+          "url": "/archive/v0.6.0/SHA256SUMS.txt",
+          "download_name": "langbench-v0.6.0-SHA256SUMS.txt",
+          "description": "SHA-256 integrity checksums for all files",
+          "bytes": 231,
+          "sha256": "8f9963a9f200e1de1c8c94b201388c5a26bd7c6bc71cfde0db90c0e2b7691760"
+        }
+      ],
+      "release_url": "https://github.com/hlangdev/hbench/releases/tag/v0.6.0",
+      "source_tarball_url": "https://github.com/hlangdev/hbench/archive/refs/tags/v0.6.0.tar.gz"
+    }
+  ],
+  "older_releases": [
+    {
+      "id": "v0.5.0",
+      "date": "2026-12-23",
+      "note": "CLI release adding C++, Scala, Python (later replaced by OCaml), Ruby, PHP, Blood, and built-in SVG chart generation. Predates structured JSON site archives.",
+      "release_url": "https://github.com/hlangdev/hbench/releases/tag/v0.5.0",
+      "source_tarball_url": "https://github.com/hlangdev/hbench/archive/refs/tags/v0.5.0.tar.gz",
+      "report_url": "https://github.com/hlangdev/hbench/blob/7e9689e5eba82bdbfd07bb2773b33e9d22e06e8a/BENCHMARKS.md"
+    },
+    {
+      "id": "v0.4.0",
+      "date": "2026-12-19",
+      "note": "Pre-website CLI benchmark harness release.",
+      "release_url": "https://github.com/hlangdev/hbench/releases/tag/v0.4.0",
+      "source_tarball_url": "https://github.com/hlangdev/hbench/archive/refs/tags/v0.4.0.tar.gz"
+    },
+    {
+      "id": "v0.3.0",
+      "date": "2026-12-18",
+      "note": "Pre-website CLI benchmark harness release.",
+      "release_url": "https://github.com/hlangdev/hbench/releases/tag/v0.3.0",
+      "source_tarball_url": "https://github.com/hlangdev/hbench/archive/refs/tags/v0.3.0.tar.gz"
+    },
+    {
+      "id": "v0.2.1",
+      "date": "2026-12-11",
+      "note": "Early CLI benchmark harness release.",
+      "release_url": "https://github.com/hlangdev/hbench/releases/tag/v0.2.1",
+      "source_tarball_url": "https://github.com/hlangdev/hbench/archive/refs/tags/v0.2.1.tar.gz"
+    }
+  ]
+}

@@ -1,0 +1,482 @@
+---
+import Base from "../../layouts/Base.astro";
+import LangIcon from "../../components/LangIcon.astro";
+import archive from "../../data/archive.json";
+
+const { builds, older_releases } = archive;
+const fmtBytes = (n: number) => {
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KiB`;
+  return `${(n / (1024 * 1024)).toFixed(2)} MiB`;
+};
+const totalFiles = builds.reduce((acc, b) => acc + b.files.length + 1, 0);
+const defaultFrom = builds.length > 1 ? builds[1].id : builds[0]?.id;
+const defaultTo = builds[0]?.id;
+---
+<Base
+  title="Build Archive | langbench.org"
+  description="Downloadable archive of prior langbench.org benchmark builds with full JSON datasets, CSV exports, tar.gz bundles, and SHA-256 checksums."
+  canonicalPath="/archive/"
+>
+  <main id="main-content" class="page" tabindex="-1">
+    <p class="breadcrumb"><a href="/">langbench.org</a> / Archive</p>
+
+    <section class="hero" aria-labelledby="archive-title">
+      <div class="hero-top">
+        <div>
+          <h1 id="archive-title">Build Archive</h1>
+          <p class="hero-sub">
+            Every published <strong>langbench.org</strong> dataset stays archived here for direct download in JSON, CSV, and gzipped tarball bundles with SHA-256 checksums.
+          </p>
+        </div>
+        <span class="meta-count mono">{builds.length} archived builds · {totalFiles} downloadable files · immutable snapshots</span>
+      </div>
+
+      <div class="spec-strip" role="region" aria-label="Archive summary">
+        <span class="spec-item"><strong>Current</strong> <span class="mono">{builds[0]?.id} (Build {builds[0]?.build_id})</span></span>
+        <span class="spec-sep" aria-hidden="true">·</span>
+        <span class="spec-item"><strong>Host</strong> <span class="mono">AMD Ryzen 9 7950X · Linux x86_64</span></span>
+        <span class="spec-sep" aria-hidden="true">·</span>
+        <span class="spec-item"><strong>Manifest</strong> <span class="mono"><a href="/archive/manifest.json" download="langbench-archive-manifest.json">manifest.json</a> · <a href="/api/archive">GET /api/archive</a></span></span>
+        <span class="spec-sep" aria-hidden="true">·</span>
+        <span class="spec-item"><strong>Retention</strong> <span class="mono">All prior builds kept intact</span></span>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="builds-overview-caption">
+      <div class="panel-toolbar">
+        <strong>Snapshot Overview</strong>
+        <span class="muted" style="font-size:0.82rem">Direct tarball downloads include all JSON files, <code>summary.csv</code>, and <code>SHA256SUMS.txt</code>.</span>
+      </div>
+
+      <div tabindex="0" role="region" aria-labelledby="builds-overview-caption" class="table-wrapper archive-table-wrap">
+        <table class="data-table archive-responsive-table">
+          <caption id="builds-overview-caption" class="visually-hidden">Summary of published langbench.org benchmark builds with download links</caption>
+          <thead>
+            <tr>
+              <th scope="col">Build</th>
+              <th scope="col">Date</th>
+              <th scope="col" class="num">Languages</th>
+              <th scope="col" class="num">Cold Samples</th>
+              <th scope="col">Suites</th>
+              <th scope="col">Top Speed</th>
+              <th scope="col">H / HV</th>
+              <th scope="col">Bundle</th>
+            </tr>
+          </thead>
+          <tbody>
+            {builds.map((b) => (
+              <tr>
+                <th scope="row">
+                  <span class="archive-title-row">
+                    <a href={`#build-${b.id}`} class="mono"><strong>{b.id}</strong></a>
+                    <span class={`archive-badge${b.is_current ? " is-current" : ""}`}>{b.label}</span>
+                  </span>
+                </th>
+                <td class="mono" data-label="Date">{b.date}</td>
+                <td class="num mono" data-label="Languages">{b.language_count}</td>
+                <td class="num mono" data-label="Cold Samples">{b.cold_samples.toLocaleString()}</td>
+                <td data-label="Suites">
+                  Speed{b.has_memory ? " · Memory" : ""}{b.has_conciseness ? " · Conciseness" : ""}
+                </td>
+                <td data-label="Top Speed">
+                  {b.top_speed[0] && (
+                    <span class="archive-leader-chip">
+                      <LangIcon id={b.top_speed[0].id} size={16} />
+                      <span>{b.top_speed[0].name}</span>
+                      <span class="mono muted">{b.top_speed[0].geomean_vs_c.toFixed(3)}x</span>
+                    </span>
+                  )}
+                </td>
+                <td class="mono" data-label="H / HV">
+                  {b.h_summary ? `#${b.h_summary.rank} ${b.h_summary.geomean_vs_c.toFixed(3)}x` : "N/A"}
+                  {" / "}
+                  {b.hv_summary ? `#${b.hv_summary.rank} ${b.hv_summary.geomean_vs_c.toFixed(3)}x` : "N/A"}
+                </td>
+                <td data-label="Bundle">
+                  <a class="btn small" href={b.bundle.url} download={b.bundle.name}>
+                    .tar.gz ({fmtBytes(b.bundle.bytes)})
+                  </a>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="downloads-heading">
+      <div class="section-head">
+        <div>
+          <h2 id="downloads-heading">Downloadable Build Snapshots</h2>
+          <p class="section-desc">Each snapshot is immutable and includes exact compiler versions, per-pass medians, and verifiable SHA-256 checksums.</p>
+        </div>
+      </div>
+
+      <div class="archive-list">
+        {builds.map((b) => (
+          <article class={`archive-card${b.is_current ? " is-current" : ""}`} id={`build-${b.id}`}>
+            <div class="archive-card-head">
+              <div>
+                <div class="archive-title-row">
+                  <h3>{b.title}</h3>
+                  <span class={`archive-badge${b.is_current ? " is-current" : ""}`}>{b.label}</span>
+                </div>
+                <p class="archive-sub">{b.summary}</p>
+                <div class="archive-meta-row">
+                  <span>{b.date}</span>
+                  <span>·</span>
+                  <span>{b.language_count} languages × {b.workload_count} workloads</span>
+                  <span>·</span>
+                  <span>{b.cold_samples.toLocaleString()} cold / {b.steady_samples.toLocaleString()} steady{b.memory_samples ? ` / ${b.memory_samples.toLocaleString()} RSS` : ""}</span>
+                  <span>·</span>
+                  <span>{b.os}</span>
+                </div>
+              </div>
+
+              <div class="archive-actions">
+                <a class="btn primary small" href={b.bundle.url} download={b.bundle.name}>
+                  Download Bundle ({fmtBytes(b.bundle.bytes)})
+                </a>
+                {b.is_current && <a class="btn small" href="/">View Live Rankings</a>}
+              </div>
+            </div>
+
+            <div class="archive-leaders">
+              <div class="archive-leader-group">
+                <span class="archive-leader-label">Top 3 Speed (vs C)</span>
+                <div class="archive-leader-items">
+                  {b.top_speed.map((item, i) => (
+                    <span class="archive-leader-chip">
+                      <span class="muted mono">#{i + 1}</span>
+                      <LangIcon id={item.id} size={16} />
+                      <span>{item.name}</span>
+                      <span class="mono muted">{item.geomean_vs_c.toFixed(3)}x</span>
+                    </span>
+                  ))}
+                </div>
+              </div>
+
+              {b.has_memory && b.top_memory.length > 0 && (
+                <div class="archive-leader-group">
+                  <span class="archive-leader-label">Lowest Peak RSS</span>
+                  <div class="archive-leader-items">
+                    {b.top_memory.map((item, i) => (
+                      <span class="archive-leader-chip">
+                        <span class="muted mono">#{i + 1}</span>
+                        <LangIcon id={item.id} size={16} />
+                        <span>{item.name}</span>
+                        <span class="mono muted">{item.geomean_vs_c.toFixed(3)}x</span>
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {b.has_conciseness && b.top_concise.length > 0 && (
+                <div class="archive-leader-group">
+                  <span class="archive-leader-label">Shortest Code (SLOC)</span>
+                  <div class="archive-leader-items">
+                    {b.top_concise.map((item, i) => (
+                      <span class="archive-leader-chip">
+                        <span class="muted mono">#{i + 1}</span>
+                        <LangIcon id={item.id} size={16} />
+                        <span>{item.name}</span>
+                        <span class="mono muted">{item.sloc}</span>
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div tabindex="0" role="region" aria-label={`Downloadable files for ${b.id}`} class="table-wrapper archive-table-wrap">
+              <table class="archive-files-table archive-responsive-table">
+                <thead>
+                  <tr>
+                    <th scope="col">File</th>
+                    <th scope="col">Contents</th>
+                    <th scope="col" class="num">Size</th>
+                    <th scope="col">SHA-256</th>
+                    <th scope="col">Download</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {b.files.map((f) => (
+                    <tr>
+                      <th scope="row" class="mono">{f.name}</th>
+                      <td data-label="Contents">{f.description}</td>
+                      <td class="num mono" data-label="Size">{fmtBytes(f.bytes)}</td>
+                      <td class="mono" data-label="SHA-256">
+                        <span class="sha-cell">
+                          <span title={f.sha256}>{f.sha256.slice(0, 12)}…</span>
+                          <button type="button" class="copy-sha-btn" data-copy-sha={f.sha256} aria-label={`Copy full SHA-256 for ${b.id} ${f.name}`}>Copy</button>
+                        </span>
+                      </td>
+                      <td data-label="Download">
+                        <a href={f.url} download={f.download_name}>Download</a>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <div class="archive-card-foot">
+              <span class="mono">Bundle SHA-256: <span title={b.bundle.sha256}>{b.bundle.sha256.slice(0, 16)}…</span> <button type="button" class="copy-sha-btn" data-copy-sha={b.bundle.sha256} aria-label={`Copy full SHA-256 for ${b.bundle.name}`}>Copy</button></span>
+              <span class="archive-actions">
+                {b.release_url && <a href={b.release_url} target="_blank" rel="noopener noreferrer">GitHub Release</a>}
+                {b.source_tarball_url && <a href={b.source_tarball_url} target="_blank" rel="noopener noreferrer">Source .tar.gz</a>}
+              </span>
+            </div>
+          </article>
+        ))}
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="compare-heading">
+      <div class="section-head">
+        <div>
+          <h2 id="compare-heading">Compare Two Builds</h2>
+          <p class="section-desc">Loads the archived <code>data.json</code> files directly to show Speed, Memory, and Conciseness shifts between releases.</p>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-toolbar">
+          <div class="toolbar-right">
+            <div class="control-group">
+              <label for="compare-from">From</label>
+              <select id="compare-from">
+                {builds.map((b) => (
+                  <option value={b.id} selected={b.id === defaultFrom}>{b.id} (Build {b.build_id})</option>
+                ))}
+              </select>
+            </div>
+            <div class="control-group">
+              <label for="compare-to">To</label>
+              <select id="compare-to">
+                {builds.map((b) => (
+                  <option value={b.id} selected={b.id === defaultTo}>{b.id} (Build {b.build_id})</option>
+                ))}
+              </select>
+            </div>
+          </div>
+          <span class="meta-count mono" id="compare-summary">Loading build comparison...</span>
+        </div>
+
+        <div tabindex="0" role="region" aria-labelledby="compare-caption" class="table-wrapper archive-table-wrap">
+          <table class="data-table archive-responsive-table" id="compare-table">
+            <caption id="compare-caption" class="visually-hidden">Language-by-language speed, memory, and conciseness delta between selected archived builds</caption>
+            <thead>
+              <tr>
+                <th scope="col">Language</th>
+                <th scope="col" class="num">Speed Rank</th>
+                <th scope="col" class="num">Speed Ratio (vs C)</th>
+                <th scope="col" class="num">Speed Shift</th>
+                <th scope="col" class="num">Memory (vs C)</th>
+                <th scope="col" class="num">SLOC</th>
+              </tr>
+            </thead>
+            <tbody id="compare-tbody">
+              <tr><td colspan="6" class="muted">Select two builds above to compare.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="older-heading">
+      <div class="section-head">
+        <div>
+          <h2 id="older-heading">Earlier CLI Releases</h2>
+          <p class="section-desc">Releases before structured JSON site archives began with <code>v0.6.0</code>. Source tags remain live on GitHub.</p>
+        </div>
+      </div>
+
+      <div class="older-grid">
+        {older_releases.map((rel) => (
+          <div class="older-card">
+            <div class="older-card-top">
+              <strong class="mono">{rel.id}</strong>
+              <span class="mono muted" style="font-size:0.78rem">{rel.date}</span>
+            </div>
+            <p>{rel.note}</p>
+            <div class="older-links">
+              <a href={rel.release_url} target="_blank" rel="noopener noreferrer">GitHub Release</a>
+              <a href={rel.source_tarball_url} target="_blank" rel="noopener noreferrer">Source .tar.gz</a>
+              {rel.report_url && <a href={rel.report_url} target="_blank" rel="noopener noreferrer">19-Lang Report</a>}
+            </div>
+          </div>
+        ))}
+      </div>
+    </section>
+
+    <div id="archive-status" role="status" class="visually-hidden"></div>
+  </main>
+
+  <script is:inline>
+    (() => {
+      const statusEl = document.getElementById("archive-status");
+      const announce = (msg) => {
+        if (statusEl) statusEl.textContent = msg;
+      };
+
+      document.querySelectorAll("[data-copy-sha]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const sha = btn.getAttribute("data-copy-sha") || "";
+          try {
+            await navigator.clipboard.writeText(sha);
+            const orig = btn.textContent;
+            btn.textContent = "Copied";
+            announce("SHA-256 checksum copied to clipboard.");
+            setTimeout(() => { btn.textContent = orig; }, 1400);
+          } catch (_) {
+            announce(`SHA-256: ${sha}`);
+          }
+        });
+      });
+
+      const fromSel = document.getElementById("compare-from");
+      const toSel = document.getElementById("compare-to");
+      const tbody = document.getElementById("compare-tbody");
+      const summary = document.getElementById("compare-summary");
+      if (!fromSel || !toSel || !tbody || !summary) return;
+
+      const cache = new Map();
+      const loadBuild = async (id) => {
+        if (cache.has(id)) return cache.get(id);
+        const res = await fetch(`/archive/${encodeURIComponent(id)}/data.json`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const json = await res.json();
+        cache.set(id, json);
+        return json;
+      };
+
+      const mapMem = (d) => new Map(((d.memory && d.memory.languages) || []).map((m) => [m.id, m]));
+      const mapConc = (d) => {
+        const tasks = (d.conciseness && d.conciseness.tasks) || [];
+        return new Map(((tasks[0] && tasks[0].entries) || []).map((c) => [c.id, c]));
+      };
+
+      const makeCell = (text, opts = {}) => {
+        const td = document.createElement(opts.header ? "th" : "td");
+        if (opts.header) td.setAttribute("scope", "row");
+        if (opts.label) td.setAttribute("data-label", opts.label);
+        if (opts.className) td.className = opts.className;
+        td.textContent = text;
+        return td;
+      };
+
+      let reqSeq = 0;
+      const render = async () => {
+        const seq = ++reqSeq;
+        const fromId = fromSel.value;
+        const toId = toSel.value;
+        summary.textContent = `Comparing ${fromId} -> ${toId}...`;
+        try {
+          const [a, b] = await Promise.all([loadBuild(fromId), loadBuild(toId)]);
+          if (seq !== reqSeq) return;
+
+          const aLang = new Map(a.languages.map((l) => [l.id, l]));
+          const bLang = new Map(b.languages.map((l) => [l.id, l]));
+          const aMem = mapMem(a);
+          const bMem = mapMem(b);
+          const aConc = mapConc(a);
+          const bConc = mapConc(b);
+
+          const orderedIds = [
+            ...b.languages.map((l) => l.id),
+            ...a.languages.map((l) => l.id).filter((id) => !bLang.has(id)),
+          ];
+
+          const frag = document.createDocumentFragment();
+          let shared = 0;
+          let added = 0;
+          let removed = 0;
+
+          orderedIds.forEach((id) => {
+            const la = aLang.get(id);
+            const lb = bLang.get(id);
+            const tr = document.createElement("tr");
+
+            const nameCell = document.createElement("th");
+            nameCell.setAttribute("scope", "row");
+            const nameText = document.createElement("span");
+            nameText.textContent = (lb || la).name + " ";
+            nameCell.appendChild(nameText);
+            if (!la && lb) {
+              added += 1;
+              const pill = document.createElement("span");
+              pill.className = "archive-status-pill";
+              pill.textContent = "New";
+              nameCell.appendChild(pill);
+            } else if (la && !lb) {
+              removed += 1;
+              const pill = document.createElement("span");
+              pill.className = "archive-badge";
+              pill.textContent = "Removed";
+              nameCell.appendChild(pill);
+            } else {
+              shared += 1;
+            }
+            tr.appendChild(nameCell);
+
+            const rankStr = la && lb
+              ? `#${la.rank_vs_c} -> #${lb.rank_vs_c}`
+              : lb ? `— -> #${lb.rank_vs_c}` : `#${la.rank_vs_c} -> —`;
+            tr.appendChild(makeCell(rankStr, { className: "num mono", label: "Speed Rank" }));
+
+            const ratioStr = la && lb
+              ? `${la.geomean_vs_c.toFixed(3)}x -> ${lb.geomean_vs_c.toFixed(3)}x`
+              : lb ? `${lb.geomean_vs_c.toFixed(3)}x` : `${la.geomean_vs_c.toFixed(3)}x`;
+            tr.appendChild(makeCell(ratioStr, { className: "num mono", label: "Speed Ratio (vs C)" }));
+
+            let shiftStr = "—";
+            let shiftCls = "num mono";
+            if (la && lb && la.geomean_vs_c > 0) {
+              const pct = ((lb.geomean_vs_c / la.geomean_vs_c) - 1) * 100;
+              shiftStr = `${pct >= 0 ? "+" : ""}${pct.toFixed(2)}%`;
+              if (pct <= -1.0) shiftCls += " delta-faster";
+              else if (pct >= 1.0) shiftCls += " delta-slower";
+            }
+            tr.appendChild(makeCell(shiftStr, { className: shiftCls, label: "Speed Shift" }));
+
+            const ma = aMem.get(id);
+            const mb = bMem.get(id);
+            const memStr = ma && mb
+              ? `${ma.geomean_vs_c.toFixed(3)}x -> ${mb.geomean_vs_c.toFixed(3)}x`
+              : mb ? `${mb.geomean_vs_c.toFixed(3)}x` : ma ? `${ma.geomean_vs_c.toFixed(3)}x` : "—";
+            tr.appendChild(makeCell(memStr, { className: "num mono", label: "Memory (vs C)" }));
+
+            const ca = aConc.get(id);
+            const cb = bConc.get(id);
+            const concStr = ca && cb
+              ? `${ca.sloc} -> ${cb.sloc}`
+              : cb ? `${cb.sloc}` : ca ? `${ca.sloc}` : "—";
+            tr.appendChild(makeCell(concStr, { className: "num mono", label: "SLOC" }));
+
+            frag.appendChild(tr);
+          });
+
+          tbody.replaceChildren(frag);
+          summary.textContent = `${shared} shared · ${added} added · ${removed} removed`;
+        } catch (err) {
+          if (seq !== reqSeq) return;
+          const tr = document.createElement("tr");
+          const td = document.createElement("td");
+          td.colSpan = 6;
+          td.className = "muted";
+          td.textContent = `Could not load archived build data (${err}).`;
+          tr.appendChild(td);
+          tbody.replaceChildren(tr);
+          summary.textContent = "Comparison unavailable";
+        }
+      };
+
+      fromSel.addEventListener("change", render);
+      toSel.addEventListener("change", render);
+      render();
+    })();
+  </script>
+</Base>

@@ -37,7 +37,7 @@ const isCurrent = (path: string) =>
         return;
       }
 
-      const ORDER = ["/", "/memory/", "/conciseness/", "/workloads/", "/methodology/", "/submit/"];
+      const ORDER = ["/", "/memory/", "/conciseness/", "/workloads/", "/archive/", "/methodology/", "/submit/"];
       const norm = (p) => (p.endsWith("/") ? p : `${p}/`);
       const isDetail = (p) => p.startsWith("/languages/") || (p.startsWith("/workloads/") && p !== "/workloads/");
       const computeType = (fromPath, toPath) => {
@@ -82,7 +82,8 @@ const isCurrent = (path: string) =>
           "where": {
             "and": [
               { "href_matches": "/*" },
-              { "not": { "href_matches": "/api/*" } }
+              { "not": { "href_matches": "/api/*" } },
+              { "not": { "href_matches": "/archive/*/*" } }
             ]
           },
           "eagerness": "moderate"
@@ -135,6 +136,10 @@ const isCurrent = (path: string) =>
           {isCurrent("/workloads/") && <span class="nav-pill-bg" aria-hidden="true"></span>}
           <span class="nav-label">Workloads</span>
         </a>
+        <a href="/archive/" aria-current={isCurrent("/archive/") ? "page" : undefined}>
+          {isCurrent("/archive/") && <span class="nav-pill-bg" aria-hidden="true"></span>}
+          <span class="nav-label">Archive</span>
+        </a>
         <a href="/methodology/" aria-current={isCurrent("/methodology/") ? "page" : undefined}>
           {isCurrent("/methodology/") && <span class="nav-pill-bg" aria-hidden="true"></span>}
           <span class="nav-label">Methodology</span>
@@ -184,6 +189,7 @@ const isCurrent = (path: string) =>
         <a href="/conciseness/">Conciseness</a>
         <a href="/methodology/">Methodology</a>
         <a href="/workloads/">Workloads</a>
+        <a href="/archive/">Archive</a>
         <a href="/submit/">Submit</a>
         <a href="/api/results">JSON API</a>
         <a href="https://github.com/hlangdev/hbench" target="_blank" rel="noopener noreferrer">GitHub</a>

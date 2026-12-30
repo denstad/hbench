@@ -1,0 +1,84 @@
+{
+  "builds": [
+    {
+      "id": "v0.6.2",
+      "build_id": "12-30-26",
+      "date": "2026-12-30",
+      "title": "Build 12-30-26 (v0.6.2)",
+      "label": "Current",
+      "is_current": true,
+      "summary": "Expanded from 20 to 32 ranked languages with full 3-pass cold timing, steady-state, Peak RSS memory, and equal-program conciseness datasets. Renamed the main tab to Speed and raised H WASM capacity to 64 languages.",
+      "files": [
+        "data.json",
+        "3pass.json",
+        "memory.json",
+        "conciseness.json"
+      ],
+      "release_url": "https://github.com/hlangdev/hbench/releases/tag/v0.6.2",
+      "source_tarball_url": "https://github.com/hlangdev/hbench/archive/refs/tags/v0.6.2.tar.gz"
+    },
+    {
+      "id": "v0.6.1",
+      "build_id": "12-29-26",
+      "date": "2026-12-29",
+      "title": "Build 12-29-26 (v0.6.1)",
+      "label": "Archived",
+      "is_current": false,
+      "summary": "20-language suite adding the standardized Peak RSS memory benchmark (1,200 kernel ru_maxrss observations) and equal-program code conciseness test (01_log_report) alongside the 3-pass cold and steady-state results.",
+      "files": [
+        "data.json",
+        "3pass.json",
+        "memory.json",
+        "conciseness.json"
+      ],
+      "release_url": "https://github.com/hlangdev/hbench/releases/tag/v0.6.1",
+      "source_tarball_url": "https://github.com/hlangdev/hbench/archive/refs/tags/v0.6.1.tar.gz"
+    },
+    {
+      "id": "v0.6.0",
+      "build_id": "12-29-26",
+      "date": "2026-12-29",
+      "title": "Build 12-29-26 Launch (v0.6.0)",
+      "label": "Archived",
+      "is_current": false,
+      "summary": "Initial langbench.org launch dataset covering 20 languages across all 20 workloads with 3-pass cold timing (3,600 samples) and steady-state runs (1,200 samples), prior to memory and conciseness suites.",
+      "files": [
+        "data.json",
+        "3pass.json"
+      ],
+      "release_url": "https://github.com/hlangdev/hbench/releases/tag/v0.6.0",
+      "source_tarball_url": "https://github.com/hlangdev/hbench/archive/refs/tags/v0.6.0.tar.gz"
+    }
+  ],
+  "older_releases": [
+    {
+      "id": "v0.5.0",
+      "date": "2026-12-23",
+      "note": "CLI release adding C++, Scala, Python (later replaced by OCaml), Ruby, PHP, Blood, and built-in SVG chart generation. Predates structured JSON site archives.",
+      "release_url": "https://github.com/hlangdev/hbench/releases/tag/v0.5.0",
+      "source_tarball_url": "https://github.com/hlangdev/hbench/archive/refs/tags/v0.5.0.tar.gz",
+      "report_url": "https://github.com/hlangdev/hbench/blob/7e9689e5eba82bdbfd07bb2773b33e9d22e06e8a/BENCHMARKS.md"
+    },
+    {
+      "id": "v0.4.0",
+      "date": "2026-12-19",
+      "note": "Pre-website CLI benchmark harness release.",
+      "release_url": "https://github.com/hlangdev/hbench/releases/tag/v0.4.0",
+      "source_tarball_url": "https://github.com/hlangdev/hbench/archive/refs/tags/v0.4.0.tar.gz"
+    },
+    {
+      "id": "v0.3.0",
+      "date": "2026-12-18",
+      "note": "Pre-website CLI benchmark harness release.",
+      "release_url": "https://github.com/hlangdev/hbench/releases/tag/v0.3.0",
+      "source_tarball_url": "https://github.com/hlangdev/hbench/archive/refs/tags/v0.3.0.tar.gz"
+    },
+    {
+      "id": "v0.2.1",
+      "date": "2026-12-11",
+      "note": "Early CLI benchmark harness release.",
+      "release_url": "https://github.com/hlangdev/hbench/releases/tag/v0.2.1",
+      "source_tarball_url": "https://github.com/hlangdev/hbench/archive/refs/tags/v0.2.1.tar.gz"
+    }
+  ]
+}

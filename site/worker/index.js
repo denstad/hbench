@@ -59,11 +59,11 @@ function withAssetHeaders(resp, pathname) {
   }
 
   if (resp.status === 200) {
-    if (pathname.startsWith("/_astro/")) {
+    if (pathname.startsWith("/_astro/") || (pathname.startsWith("/archive/v") && !pathname.endsWith("/"))) {
       headers.set("cache-control", "public, max-age=31536000, immutable");
     } else if (pathname.startsWith("/wasm/") || pathname.startsWith("/logos/")) {
       headers.set("cache-control", "public, max-age=86400");
-    } else if (pathname === "/data.json") {
+    } else if (pathname === "/data.json" || pathname === "/archive/manifest.json") {
       headers.set("cache-control", "public, max-age=300");
     }
   }
@@ -206,6 +206,21 @@ export default {
         }
         const data = await loadDataset(request, env);
         return jsonResponse({ ok: true, conciseness: data.conciseness || null }, 200, {
+          "cache-control": "public, max-age=300",
+        });
+      }
+
+      if (url.pathname === "/api/archive") {
+        if (request.method !== "GET") {
+          return jsonResponse({ ok: false, error: "Method not allowed" }, 405);
+        }
+        const manifestUrl = new URL("/archive/manifest.json", request.url);
+        const resp = await env.ASSETS.fetch(new Request(manifestUrl.toString(), { method: "GET" }));
+        if (!resp.ok) {
+          return jsonResponse({ ok: false, error: "Archive manifest unavailable" }, 404);
+        }
+        const manifest = await resp.json();
+        return jsonResponse({ ok: true, ...manifest }, 200, {
           "cache-control": "public, max-age=300",
         });
       }
