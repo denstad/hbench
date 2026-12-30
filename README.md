@@ -2,7 +2,7 @@
 
 [![License: BSD-3-Clause](https://img.shields.io/badge/License-BSD_3--Clause-green.svg)](LICENSE)
 
-Cross-language synthetic benchmark suite comparing **H** (`.hln`) against **C**, **C++**, **Zig**, **Rust**, **D**, **V**, **Go**, **C#**, **Scala**, **HV** (`.hlv`), **Alien** (`.aln`), **Metal** (`.metl`), **Sweat** (`.swt`), **Blood** (`.blood`), **OCaml** (`.ml`), **Ruby** (`.rb`), **PHP** (`.php`), and **Fire** (`.fire`) on identical algorithms, inputs, and deterministic outputs.
+Cross-language synthetic benchmark suite powering **[langbench.org](https://langbench.org)**, comparing **20 programming languages** — **C**, **C++**, **Zig**, **Rust**, **D**, **V**, **Go**, **C#**, **Scala**, **H** (`.hln`), **HV** (`.hlv`), **Alien** (`.aln`), **Metal** (`.metl`), **Sweat** (`.swt`), **Blood** (`.blood`), **OCaml** (`.ml`), **Ruby** (`.rb`), **PHP** (`.php`), **Fire** (`.fire`), and **Koru** (`.kz`) — on identical algorithms, inputs, and deterministic outputs. Official published rankings on `langbench.org` are tested on an **AMD Ryzen 9 7950X on Linux (`x86_64`)** with **C (`gcc -O3`)** as the `1.000x` (`100.0`) control.
 
 ## Purpose
 
@@ -71,7 +71,7 @@ make install
 
 ## Running
 
-Prerequisites on `PATH` (for the full suite): `gcc` (or `clang`), `g++` (or `clang++`), `zig`, `rustc`, `ldc2`, `v`, `go`, `dotnet`, `scalac` (`java`/`scala`), `hlc`, `hvc`, `alien`, `metal`, `sweat`, `blood`, `ocamlopt`, `ruby`, `php`, and `fire`.
+Prerequisites on `PATH` (for the full suite): `gcc` (or `clang`), `g++` (or `clang++`), `zig`, `rustc`, `ldc2`, `v`, `go`, `dotnet`, `scalac` (`java`/`scala`), `hlc`, `hvc`, `alien`, `metal`, `sweat`, `blood`, `ocamlopt`, `ruby`, `php`, `fire`, and `koruc`.
 
 ```sh
 # Compile and verify exact RESULT= parity across all default languages
@@ -97,7 +97,8 @@ hlbench gui --theme dark
 
 ## Fairness & Measurement Notes
 
-- All 19 languages implement the same algorithm, constants, PRNG (`SplitMix64`), and workload size for each benchmark (Fire's `parFor` pool caps at 8 threads in `0.0.3.12` for `16`–`20` vs 16 threads in other ports).
+- All 20 languages implement the same algorithm, constants, PRNG (`SplitMix64`), and workload size for each benchmark (Fire's `parFor` pool caps at 8 threads for `16`–`20` vs 16 threads in other ports).
+- Official rankings on **[langbench.org](https://langbench.org)** are tested on an **AMD Ryzen 9 7950X on Linux (`x86_64`)** across 3 full interleaved passes (`1` warmup + `3` timed cold runs per pass = `9` timed samples per cell), anchored to **C (`gcc -O3`)** as the `1.000x` (`Score 100.0`) control with equal 1/20 geometric-mean weight.
 - Default release optimization flags per toolchain:
   - **C:** `gcc -O3 -std=c11 -pthread -lm` (or `--cc clang`)
   - **C++:** `g++ -O3 -std=c++20 -pthread -lm` (or `clang++` with `--cc clang`)
@@ -117,14 +118,15 @@ hlbench gui --theme dark
   - **OCaml:** `ocamlopt -O2 -nodynlink` (staged in build dir; OCaml 5 `Domain.spawn` workers for `16`–`20`)
   - **Ruby:** `ruby` (`ruby -c` checked; auto-detects and runs with `--yjit --yjit-call-threshold=1` when supported; `Process.fork` workers for `16`–`20` with `Thread` fallback)
   - **PHP:** `php -d opcache.enable_cli=1 -d opcache.jit=tracing -d opcache.jit_buffer_size=64M -d memory_limit=-1` (`php -l` checked; `ext-parallel` workers for `16`–`20` with fallback)
-  - **Fire:** `fire build <src> --fast -o <out>` (note: `fire 0.0.3.12` `--fast` currently adjusts linker flags only, and `parFor` caps at 8 threads for `16`–`20`)
+  - **Fire:** `fire build <src> --fast -o <out>` (`parFor` caps at 8 threads for `16`–`20`)
+  - **Koru:** `koruc -OReleaseFast` (staged in `build/koru_<bench>/`, compiling generated Zig via `KORU_ZIG`)
 - Default timings measure full process wall-clock duration and check every run against fixed reference outputs in `benchmarks/expected.json`, so **C# (.NET)**, **Scala (JVM)**, **Ruby**, and **PHP** include runtime/VM startup and any JIT compilation on each invocation. Both runners rotate languages in interleaved order by default (`--interleave`; pass `--grouped` to run each language consecutively). `--steady` runs in-process warmup and timed iterations using `CLOCK_MONOTONIC` (currently supported for C, H, HV, and Alien). Native `hlbench` additionally supports `--no-rebuild`, `--compile-time`, `--binary-size`, `--csv`, `--baseline`, and `--chart <dir>` / `hlbench chart` with `--theme <name|path>` (shared `hlgui` presets or custom `.toml`/`.json` themes), reporting sample mean, sample stddev (`sd`), `p95`, ratio vs the first selected language, Linux `/proc/cpuinfo` CPU model, and a `Geomean` summary row; `scripts/run.py` reports median/min/max and supports `--json`, `--chart`, and `--theme`. See [METHODOLOGY.md](METHODOLOGY.md) for measurement boundaries and caveats.
-- In `08_binary_trees` and `20_mt_binary_trees`, C, C++, Zig, and H (`@[nogc]` `Heap.alloc`/`Heap.free` under `--no-gc`) manually/RAII allocate and free nodes, Rust and Blood use `Box` ownership, Metal uses a static arena with a free list and explicit stack, Fire uses flat index-arena `ByteBuf`s, Sweat allocates `Box` tree nodes, and HV, Alien, D, V, Go, C#, Scala, OCaml, Ruby, and PHP rely on garbage collection / reference counting. Interpret those two workloads accordingly rather than as identical memory management.
+- In `08_binary_trees` and `20_mt_binary_trees`, C, C++, Zig, Koru, and H (`@[nogc]` `Heap.alloc`/`Heap.free` under `--no-gc`) manually/RAII allocate and free nodes, Rust and Blood use `Box` ownership, Metal uses a static arena with a free list and explicit stack, Fire uses flat index-arena `ByteBuf`s, Sweat allocates `Box` tree nodes, and HV, Alien, D, V, Go, C#, Scala, OCaml, Ruby, and PHP rely on garbage collection / reference counting. Interpret those two workloads accordingly rather than as identical memory management.
 - These are synthetic microbenchmarks intended to inspect single-threaded and multi-threaded compiler and runtime behavior; real application performance varies by workload, hardware, and toolchain version. Recorded sample tables and version history live in [CHANGELOG.md](CHANGELOG.md).
 
 ## Contributing
 
-Contributions for bug fixes, new benchmark workloads, and language ports (or improvements to an existing port) are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for build/test commands, `RESULT=` parity checks, and pull request guidelines, and [METHODOLOGY.md](METHODOLOGY.md) for measurement rules.
+Any programming language is welcome to join `hbench` and `langbench.org`. See [CONTRIBUTING.md](CONTRIBUTING.md) for the standardization and fairness rules, step-by-step integration checklist, `20/20` `RESULT=` parity verification, and PR guidelines, and [METHODOLOGY.md](METHODOLOGY.md) for scoring and measurement rules.
 
 ## License
 

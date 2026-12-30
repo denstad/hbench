@@ -1001,7 +1001,7 @@ def compile_bench_lang_timed(lang: String, cc: String, src: String, out_bin: Str
     db_dir = path.join(stage_dir, ".blood/store")
     prog = "sh"
     argv.push("-c")
-    argv.push("mkdir -p '#{db_dir}' && chmod 700 '#{stage_dir}' '#{path.join(stage_dir, ".blood")}' '#{db_dir}' && cd '#{stage_dir}' && blood build --db '#{db_dir}' bench.main --release --opt 3 -o '#{out_bin}'")
+    argv.push("umask 077 && mkdir -p '#{db_dir}' && chmod -R go-rwx '#{stage_dir}' && cd '#{stage_dir}' && blood build --db '#{db_dir}' bench.main --release --opt 3 -o '#{out_bin}'")
   elsif lang == "aln"
     argv.push("--file")
     argv.push(src)

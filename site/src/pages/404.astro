@@ -1,0 +1,20 @@
+---
+import Base from "../layouts/Base.astro";
+---
+<Base
+  title="Page Not Found | langbench.org"
+  description="Page not found on langbench.org."
+  canonicalPath="/404"
+>
+  <main id="main-content" class="not-found-main" tabindex="-1">
+    <div class="not-found-card">
+      <p class="eyebrow">HTTP 404</p>
+      <h1>Page not found</h1>
+      <p class="muted">No benchmark report or route exists at this URL on langbench.org.</p>
+      <div class="action-row">
+        <a class="btn primary" href="/">Back to leaderboard</a>
+        <a class="btn" href="/api/results">View JSON API</a>
+      </div>
+    </div>
+  </main>
+</Base>

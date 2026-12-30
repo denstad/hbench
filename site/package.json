@@ -1,0 +1,17 @@
+{
+  "name": "langbench-site",
+  "type": "module",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "build:wasm": "hlc --target wasm32-unknown-unknown --no-gc --freestanding -O3 src/wasm/langbench_core.hln -o public/wasm/langbench_core.wasm",
+    "preview": "astro preview",
+    "astro": "astro"
+  },
+  "dependencies": {
+    "@astrojs/sitemap": "^3.3.0",
+    "astro": "^5.7.0"
+  }
+}

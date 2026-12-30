@@ -1,37 +1,78 @@
-# Contributing to hbench
+# Contributing to hbench & langbench.org
 
-`hbench` compares **H** (`.hln`) and **HV** (`.hlv`) against peer languages on identical algorithms, inputs, and deterministic outputs.
+`hbench` is the benchmark suite behind [langbench.org](https://langbench.org). Official published rankings are tested on an **AMD Ryzen 9 7950X on Linux (`x86_64`)** across 3 full interleaved passes. Any programming language can join as long as it follows the same algorithms, deterministic outputs, and measurement rules as every other language in the suite.
 
-Read [METHODOLOGY.md](METHODOLOGY.md) before changing timing behavior or adding a language. Recorded results live in [BENCHMARKS.md](BENCHMARKS.md).
+Read [METHODOLOGY.md](METHODOLOGY.md) before changing harness timing or submitting a port. Recorded numbers live in [BENCHMARKS.md](BENCHMARKS.md) and `results/`.
 
-## Build and test
+## Standardization & Fairness Rules
 
-You need `hlc`, a sibling `hllibs` checkout (or `HLLIBS_DIR=/path/to/hllibs`), and Python 3 for the harness tests.
+Every language is judged against the same **C (`gcc -O3 -std=c11 -pthread -lm`)** control on identical work. To keep rankings fair and reproducible, every port must follow these rules:
+
+1. **Full 20/20 coverage for official ranking:** Implement all 20 workloads (`01_sieve` through `20_mt_binary_trees`). Partial ports are not ranked on `langbench.org` because missing slow or fast workloads skews shared averages.
+2. **Same algorithm and constants:** Match the reference C implementation's algorithm, iteration counts, input sizes, data structures, and `SplitMix64` PRNG sequence. Do not swap in a different asymptotic algorithm, precompute answers at compile time, memoize across iterations, or skip work.
+3. **Exact `RESULT=` checksum parity:** Every workload must print the exact `RESULT=...` line required in `benchmarks/expected.json` to stdout. Any single-digit mismatch fails parity.
+4. **Standard release flags only:** Use the compiler or runtime's normal portable release flags (equivalent to `-O3` / `--release`). Do not enable benchmark-specific PGO, custom target-specific hand-tuned assembly, `-ffast-math` / unsafe IEEE-754 relaxations that break parity, or single-benchmark flag overrides.
+5. **No hidden C/FFI shortcuts:** Implement each benchmark in the submitted language itself. Do not wrap C libraries (GMP, BLAS, OpenSSL, regex engines, or compiled C helpers) to do the benchmark's core work.
+6. **Threading parity on MT workloads (`16`–`20`):** Use the language's standard concurrency mechanism (OS threads, thread pool, or runtime tasks) matching the workload's worker count (`16` workers where specified) and deterministic reduction order.
+7. **Transparent memory model:** Document the language's memory management honestly (`Manual`, `GC`, `ARC`, `Arena`, `Ownership`, etc.). For **H**, benchmarks use `@[nogc]` / `--no-gc` unless explicitly profiling the GC itself.
+8. **Reproducible toolchain setup:** Specify the exact compiler/runtime name, version, install method, and license. Proprietary or closed-source toolchains that cannot be installed and reproduced cleanly on the reference Linux host cannot be ranked.
+
+## Step-by-Step: Adding a New Language
+
+Pick a short lowercase language ID (for example `nim`, `odin`, `ada`) and standard file extension (`bench.<ext>`):
+
+### 1. Implement all 20 workload ports
+
+Add `benchmarks/<NN_name>/bench.<ext>` for every directory in `benchmarks/`:
+- Single-threaded (`01_sieve` through `15_spectral_norm`)
+- Multi-threaded (`16_mt_mandelbrot` through `20_mt_binary_trees`)
+
+Use the C implementation (`benchmarks/<NN_name>/bench.c`) as the reference for constants, loop bounds, PRNG state, and `RESULT=` formatting.
+
+### 2. Wire compilation and execution in the harness
+
+Update both runners so the CLI and GUI stay in sync:
+- `scripts/run.py`: Add the language ID, display name, file extension, compiler/runtime version probe, release build command, and run command.
+- `src/runner.hln`: Add the matching build, run, and version-probe entries for `build/hlbench` and `build/hlbench-gui`.
+- `scripts/chart.py`, `src/chart.hln`, and `src/levenshtein.hln`: Register the display label and a distinct chart color (preserve H `#E62429`, HV `#00D4A1`, and existing peer colors).
+
+### 3. Register metadata and official logo for `langbench.org`
+
+- `scripts/build_site_data.py`: Add the language entry (`name`, `ext`, `color`, `tier`, `flags`, `memory`, `note`).
+- `site/public/logos/<id>.<svg|png>` & `site/src/components/LangIcon.astro`: Add the language's official verbatim logo file (SVG preferred, or crisp PNG) and document its owner, source URL, and license in [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt).
+- When opening a language request or submission issue on GitHub, use the standardized **[Add a Language](.github/ISSUE_TEMPLATE/add-language.yml)** issue form so all compiler, install, flag, memory/threading, logo, and parity fields are filled out consistently.
+
+### 4. Add tests and verify 20/20 parity locally
+
+You need `hlc`, a sibling `hllibs` checkout (or `HLLIBS_DIR=/path/to/hllibs`), Python 3, and the compiler/runtime for the language you are adding.
 
 ```bash
 make build
 make test
-python3 scripts/run.py --check-only
+python3 scripts/run.py --langs <id> --check-only
 ```
 
-`make build` builds `build/hlbench` and `build/hlbench-gui`. `make test` runs the H unit tests (`tests/`) and Python harness tests. `python3 scripts/run.py --check-only` verifies exact `RESULT=` parity against `benchmarks/expected.json` for installed toolchains.
+- `make build` builds `build/hlbench` and `build/hlbench-gui`.
+- `make test` runs the H unit tests (`tests/`) and Python harness tests (`tests/test_harness.py`). Add or update unit checks in `tests/runner_test.hln`, `tests/levenshtein_test.hln`, and `tests/test_harness.py` when adding a language.
+- `python3 scripts/run.py --langs <id> --check-only` verifies `20/20` exact `RESULT=` parity against `benchmarks/expected.json`.
 
-## Adding a language or workload
+You can also double-check output lines in the browser at [langbench.org/submit/](https://langbench.org/submit/) using the H WebAssembly parity checker.
 
-- Put workload ports at `benchmarks/<NN_name>/bench.<ext>` implementing the same algorithm, constants, PRNG (`SplitMix64`), and workload size, printing the exact `RESULT=` line expected in `benchmarks/expected.json`.
-- Wire compilation and execution in both `scripts/run.py` and `src/runner.hln`, and add chart labels/colors in `scripts/chart.py`, `src/chart.hln`, and `src/levenshtein.hln`.
-- Keep **H** benchmarks `@[nogc]` / `--no-gc` unless specifically profiling GC behavior. Keep H in `#E62429`, HV in `#00D4A1`, and each peer language's existing distinct chart color.
-- Add or update checks in `tests/runner_test.hln`, `tests/levenshtein_test.hln`, and `tests/test_harness.py`.
-- When submitting recorded timings, include the exact warmup count, timed run count, OS/arch, CPU model, and exact compiler versions.
+### 5. Official re-measurement & ranking update
 
-## License
+To keep hardware and OS noise identical across every ranked language, official numbers published on `langbench.org` are re-measured together on the reference machine (`AMD Ryzen 9 7950X`, `linux x86_64`) across **3 full interleaved passes** (`1` warmup + `3` timed cold runs per pass = `9` timed samples per cell) alongside `C (gcc -O3)` and all other ranked languages.
 
-All contributions to `hbench` (`hlangdev/hbench`) are submitted under the [BSD 3-Clause License](LICENSE). By opening a pull request, you confirm your changes are original work (or properly attributed compatible code) that you have the right to submit under the BSD 3-Clause License.
+Do not hand-edit `results/3pass_20lang.json` or `site/src/data/benchmarks.json` with timings from a different machine. If you include local timings in your PR description, list your exact CPU, OS/arch, warmup/run counts, and exact compiler versions.
 
-## Pull requests
+## Adding a New Workload
 
-Say what changed and which commands you ran (and paste parity output if you added or updated a port). Keep the change to the files the task needs. Do not add personal names, home paths, email addresses, or machine names.
+New workloads must be deterministic, CPU- or memory-bound, run in roughly 10–500 ms in C (`gcc -O3`), print a single exact `RESULT=...` verification line, and include working ports for the existing ranked languages (or be coordinated in an issue first so all languages stay at 100% coverage).
 
-Commit messages should say why the change was made, in a sentence or two.
+## License & PR Hygiene
 
-Be nice and respectful.
+- All contributions to `hbench` (`hlangdev/hbench`) are submitted under the [BSD 3-Clause License](LICENSE). By opening a pull request, you confirm your changes are original work (or properly attributed compatible code) that you have the right to submit under the BSD 3-Clause License.
+- Keep pull requests focused on the files needed for your change.
+- Include the exact commands you ran, your compiler/runtime version, and your `20/20` `--check-only` parity output in the PR description.
+- Never include personal names, home directory paths, email addresses, machine hostnames, secrets, or generated scratch files in code, configs, or commit messages.
+
+Be clear, direct, and respectful.

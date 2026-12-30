@@ -1,0 +1,434 @@
+---
+import Base from "../layouts/Base.astro";
+import LangIcon from "../components/LangIcon.astro";
+import data from "../data/benchmarks.json";
+
+const { languages, workloads, run } = data;
+const maxLog = Math.max(...languages.map((l) => Math.log(Math.max(l.geomean_vs_c, 0.1) + 1)), 1);
+const barPct = (ratio: number) => Math.min(100, Math.max(4, (Math.log(Math.max(ratio, 0.1) + 1) / maxLog) * 100));
+---
+<Base
+  title="langbench.org | Language Rankings"
+  description="Cross-language benchmark rankings across 20 languages and 20 workloads with C (gcc -O3) as the 1.000x control."
+  canonicalPath="/"
+>
+  <main id="top" class="page">
+    <section class="hero" aria-labelledby="main-content">
+      <div class="hero-top">
+        <div>
+          <h1 id="main-content" tabindex="-1">Language Rankings</h1>
+          <p class="hero-sub">
+            {languages.length} programming languages tested on an <strong>AMD Ryzen 9 7950X on Linux (x86_64)</strong> across {workloads.length} workloads, with <strong id="hero-control-label">{run.control_label}</strong> anchored at <code>1.000x</code> (<code>100.0</code>).
+          </p>
+        </div>
+        <span class="meta-count mono" id="leaderboard-summary">{languages.length} languages · All 20 (equal weight) · control C</span>
+      </div>
+
+      <div class="spec-strip" role="region" aria-label="Benchmark environment">
+        <span class="spec-item"><strong>Build</strong> <span class="mono">{run.build_id}</span></span>
+        <span class="spec-sep" aria-hidden="true">·</span>
+        <span class="spec-item"><strong>Control</strong> <span class="mono" id="spec-control-val">{run.control_label} = 1.000x</span></span>
+        <span class="spec-sep" aria-hidden="true">·</span>
+        <span class="spec-item"><strong>Tested on</strong> <span class="mono">AMD Ryzen 9 7950X · Linux x86_64</span></span>
+        <span class="spec-sep" aria-hidden="true">·</span>
+        <span class="spec-item"><strong>Runs</strong> <span class="mono">{run.passes} passes · {run.cold_samples_per_cell} samples/cell ({run.total_cold_samples.toLocaleString()} cold)</span></span>
+        <span class="spec-sep" aria-hidden="true">·</span>
+        <span class="spec-item"><strong>Parity</strong> <span class="mono">{run.parity}</span></span>
+      </div>
+    </section>
+
+    <section class="panel" id="rankings" aria-label="Language benchmark rankings">
+      <div class="panel-toolbar">
+        <div class="scope-tabs" id="scope-tabs" role="group" aria-label="Ranking view">
+          <button type="button" class="tab-btn" data-scope="all" aria-pressed="true">All 20</button>
+          <button type="button" class="tab-btn" data-scope="comp18" aria-pressed="false">Compute 18</button>
+          <button type="button" class="tab-btn" data-scope="balanced" aria-pressed="false">Balanced 50/50</button>
+          <button type="button" class="tab-btn" data-scope="st" aria-pressed="false">ST (15)</button>
+          <button type="button" class="tab-btn" data-scope="mt" aria-pressed="false">MT (5)</button>
+        </div>
+
+        <div class="toolbar-right">
+          <div class="control-group">
+            <label for="tier-select">Tier</label>
+            <select id="tier-select">
+              <option value="all">All Tiers</option>
+              <option value="Native AOT">Native AOT</option>
+              <option value="Managed / JIT">Managed / JIT</option>
+              <option value="Scripting">Scripting</option>
+            </select>
+          </div>
+
+          <div class="control-group">
+            <label for="baseline-select">Control</label>
+            <select id="baseline-select">
+              {languages.map((l, idx) => (
+                <option value={idx} selected={l.id === "c"}>{l.id === "c" ? "C (Control)" : l.name}</option>
+              ))}
+            </select>
+          </div>
+
+          <search class="search-box">
+            <label for="lang-search" class="visually-hidden">Filter languages</label>
+            <input id="lang-search" type="search" placeholder="Filter language...">
+          </search>
+        </div>
+      </div>
+
+      <div tabindex="0" role="region" aria-labelledby="leaderboard-caption" class="table-wrapper">
+        <table id="leaderboard-table" class="data-table">
+          <caption id="leaderboard-caption" class="visually-hidden">Cross-language benchmark rankings relative to C control</caption>
+          <thead>
+            <tr>
+              <th scope="col" data-type="number" data-col="0" aria-sort="ascending">
+                <button type="button" commandfor="leaderboard-table" command="--sort" aria-description="Sortable">
+                  <span>#</span>
+                  <span class="sort-icon" aria-hidden="true"></span>
+                </button>
+              </th>
+              <th scope="col" data-type="text" data-col="1">
+                <button type="button" commandfor="leaderboard-table" command="--sort" aria-description="Sortable">
+                  <span>Language</span>
+                  <span class="sort-icon" aria-hidden="true"></span>
+                </button>
+              </th>
+              <th scope="col" data-type="number" data-col="2" data-align="right">
+                <button type="button" commandfor="leaderboard-table" command="--sort" aria-description="Sortable">
+                  <span id="col-score-label">Score (C=100)</span>
+                  <span class="sort-icon" aria-hidden="true"></span>
+                </button>
+              </th>
+              <th scope="col" data-type="number" data-col="3">
+                <button type="button" commandfor="leaderboard-table" command="--sort" aria-description="Sortable">
+                  <span id="col-ratio-label">Speed vs C</span>
+                  <span class="sort-icon" aria-hidden="true"></span>
+                </button>
+              </th>
+              <th scope="col" data-type="number" data-col="4" data-align="right">
+                <button type="button" commandfor="leaderboard-table" command="--sort" aria-description="Sortable">
+                  <span>ST (15)</span>
+                  <span class="sort-icon" aria-hidden="true"></span>
+                </button>
+              </th>
+              <th scope="col" data-type="number" data-col="5" data-align="right">
+                <button type="button" commandfor="leaderboard-table" command="--sort" aria-description="Sortable">
+                  <span>MT (5)</span>
+                  <span class="sort-icon" aria-hidden="true"></span>
+                </button>
+              </th>
+              <th scope="col" data-type="number" data-col="7" data-align="right">
+                <button type="button" commandfor="leaderboard-table" command="--sort" aria-description="Sortable">
+                  <span>Wins</span>
+                  <span class="sort-icon" aria-hidden="true"></span>
+                </button>
+              </th>
+              <th scope="col" class="num">3-Pass Range</th>
+              <th scope="col" data-type="text" data-col="11">
+                <button type="button" commandfor="leaderboard-table" command="--sort" aria-description="Sortable">
+                  <span>Tier</span>
+                  <span class="sort-icon" aria-hidden="true"></span>
+                </button>
+              </th>
+            </tr>
+          </thead>
+          <tbody id="leaderboard-tbody">
+            {languages.map((l, idx) => (
+              <tr
+                class={l.is_control ? "control-row" : undefined}
+                data-lang-idx={idx}
+                data-lang-id={l.id}
+                data-tier={l.tier}
+                data-search={`${l.name} ${l.id} ${l.tier} ${l.flags} ${l.version}`.toLowerCase()}
+              >
+                <td class="rank-cell">
+                  <span class="rank-badge" data-cell="rank" data-rank={l.rank_vs_c}>{l.rank_vs_c}</span>
+                </td>
+                <th scope="row" data-value={l.name}>
+                  <span class="lang-cell">
+                    <a class="lang-link" href={`/languages/${l.id}/`}>
+                      <LangIcon id={l.id} size={26} />
+                      <span class="lang-name">{l.name}</span>
+                    </a>
+                    <span class="control-tag" data-control-tag hidden={!l.is_control}>Control</span>
+                  </span>
+                </th>
+                <td class="num score-val" data-cell="score">{l.score_c100.toFixed(1)}</td>
+                <td data-cell="ratio">
+                  <div class="bar-cell">
+                    <span class={`bar-val${l.is_control ? " is-baseline" : ""}`} data-val="ratio">{l.geomean_vs_c.toFixed(3)}x</span>
+                    <span class="bar-track" aria-hidden="true">
+                      <span class="bar-fill" data-bar="ratio" style={`width:${barPct(l.geomean_vs_c).toFixed(1)}%;background:${l.color}`}></span>
+                    </span>
+                  </div>
+                </td>
+                <td class="num" data-cell="st">{l.st_vs_c.toFixed(3)}x</td>
+                <td class="num" data-cell="mt">{l.mt_vs_c.toFixed(3)}x</td>
+                <td class="num" data-cell="wins">{l.fastest_in_row}</td>
+                <td class="num muted" data-cell="spread">{l.is_control ? "1.000x" : `${l.pass_min_vs_c.toFixed(3)}–${l.pass_max_vs_c.toFixed(3)}x`}</td>
+                <td data-value={l.tier}><span class="tier-pill">{l.tier}</span></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <div class="panel-foot">
+        <p class="wasm-badge" id="wasm-status">Static HTML baseline (loading langbench_core.wasm...)</p>
+        <p>Lower ratio / higher score is faster. Cold-process medians include runtime startup — see <a href="/methodology/">Methodology</a> for details and steady-state runs.</p>
+      </div>
+    </section>
+
+    <div class="quick-links">
+      <a class="quick-card" href="/workloads/">
+        <span class="quick-card-head">
+          <strong>Workloads &amp; 20×20 Matrix</strong>
+          <span class="quick-card-arrow" aria-hidden="true">→</span>
+        </span>
+        <span class="quick-desc">Compare raw timings, source files, and fastest languages per workload.</span>
+      </a>
+      <a class="quick-card" href="/methodology/">
+        <span class="quick-card-head">
+          <strong>Methodology &amp; Fair Ranking</strong>
+          <span class="quick-card-arrow" aria-hidden="true">→</span>
+        </span>
+        <span class="quick-desc">C-control math, 3-pass sampling rules, compiler versions, and caveats.</span>
+      </a>
+      <a class="quick-card" href="/submit/">
+        <span class="quick-card-head">
+          <strong>Submit a Language</strong>
+          <span class="quick-card-arrow" aria-hidden="true">→</span>
+        </span>
+        <span class="quick-desc">Add any language via PR and check RESULT= output in H WebAssembly.</span>
+      </a>
+    </div>
+
+    <div id="status-announcer" role="status" class="visually-hidden"></div>
+  </main>
+
+  <script is:inline>
+    (async () => {
+      const statusEl = document.getElementById("status-announcer");
+      const wasmBadge = document.getElementById("wasm-status");
+      const table = document.getElementById("leaderboard-table");
+      const tbody = document.getElementById("leaderboard-tbody");
+      const scopeTabs = document.getElementById("scope-tabs");
+      const tierSelect = document.getElementById("tier-select");
+      const baselineSelect = document.getElementById("baseline-select");
+      const searchInput = document.getElementById("lang-search");
+      const summaryEl = document.getElementById("leaderboard-summary");
+      const heroControlEl = document.getElementById("hero-control-label");
+      const specControlEl = document.getElementById("spec-control-val");
+      const ratioLabelEl = document.getElementById("col-ratio-label");
+      const scoreLabelEl = document.getElementById("col-score-label");
+      if (!table || !tbody) return;
+
+      const announce = (msg) => { if (statusEl) statusEl.textContent = msg; };
+
+      let data, ex, mem;
+      try {
+        const [dataRes, wasmRes] = await Promise.all([fetch("/data.json"), fetch("/wasm/langbench_core.wasm")]);
+        data = await dataRes.json();
+        const wasmBytes = await wasmRes.arrayBuffer();
+        const inst = await WebAssembly.instantiate(wasmBytes, {});
+        ex = inst.instance.exports;
+        mem = ex.memory;
+      } catch (_) {
+        if (wasmBadge) wasmBadge.textContent = "Static HTML mode (WebAssembly unavailable)";
+        return;
+      }
+
+      const nL = data.languages.length;
+      const nW = data.workloads.length;
+      const langIdxById = Object.fromEntries(data.languages.map((l, i) => [l.id, i]));
+      const wlIdxById = Object.fromEntries(data.workloads.map((w, i) => [w.id, i]));
+      const rowsByIdx = new Map();
+      for (const row of tbody.rows) rowsByIdx.set(Number(row.dataset.langIdx), row);
+
+      ex.lb_init(nL, nW);
+      const mat = new Float64Array(mem.buffer, ex.lb_matrix_ptr(), 1024);
+      const passMat = new Float64Array(mem.buffer, ex.lb_pass_matrix_ptr(), 3072);
+      const cmp = new Float64Array(mem.buffer, ex.lb_compile_ptr(), 32);
+      const sz = new Float64Array(mem.buffer, ex.lb_size_ptr(), 32);
+      const fast = new Int32Array(mem.buffer, ex.lb_fastest_ptr(), 32);
+      data.languages.forEach((l, i) => { cmp[i] = l.median_compile_ms; sz[i] = l.median_size_kib; });
+      data.workloads.forEach((w, wi) => {
+        fast[wi] = langIdxById[w.fastest_lang_id];
+        data.languages.forEach((l, li) => {
+          mat[wi * 32 + li] = data.matrix_ms[w.id][l.id];
+          const pm = data.pass_medians_ms?.[w.id]?.[l.id];
+          if (pm) {
+            for (let p = 0; p < 3; p++) {
+              passMat[p * 1024 + wi * 32 + li] = pm[p] ?? 0;
+            }
+          }
+        });
+      });
+
+      const allMask = ((1 << nW) - 1) >>> 0;
+      const stMask = ((1 << 15) - 1) >>> 0;
+      const mtMask = (allMask ^ stMask) >>> 0;
+      const treeBits = ((1 << wlIdxById["08_binary_trees"]) | (1 << wlIdxById["20_mt_binary_trees"])) >>> 0;
+      const comp18Mask = (allMask ^ treeBits) >>> 0;
+      const scopeMaskMap = { all: allMask, comp18: comp18Mask, balanced: allMask, st: stMask, mt: mtMask };
+      const scopeLabels = { all: "All 20 (equal weight)", comp18: "Compute 18", balanced: "Balanced 50/50 ST/MT", st: "ST (15)", mt: "MT (5)" };
+
+      const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
+      let scope = "all";
+      let tier = "all";
+      let baseIdx = langIdxById["c"] ?? 0;
+      let sortCol = 0;
+      let sortDir = 1;
+
+      const reorder = (orderedRows) => {
+        for (const r of orderedRows) {
+          if (typeof tbody.moveBefore === "function") tbody.moveBefore(r, null);
+          else tbody.appendChild(r);
+        }
+      };
+
+      function refresh(useTransition) {
+        const balanced = scope === "balanced" ? 1 : 0;
+        const numericCol = sortCol === 1 || sortCol === 11 ? -1 : sortCol;
+        ex.lb_compute(scopeMaskMap[scope], stMask, mtMask, comp18Mask, balanced, baseIdx, numericCol, sortDir);
+
+        const outRatio = new Float64Array(mem.buffer, ex.lb_out_ratio_ptr(), nL);
+        const outScore = new Float64Array(mem.buffer, ex.lb_out_score_ptr(), nL);
+        const outSt = new Float64Array(mem.buffer, ex.lb_out_st_ptr(), nL);
+        const outMt = new Float64Array(mem.buffer, ex.lb_out_mt_ptr(), nL);
+        const outPmin = new Float64Array(mem.buffer, ex.lb_out_pmin_ptr(), nL);
+        const outPmax = new Float64Array(mem.buffer, ex.lb_out_pmax_ptr(), nL);
+        const outWins = new Int32Array(mem.buffer, ex.lb_out_wins_ptr(), nL);
+        const outRank = new Int32Array(mem.buffer, ex.lb_out_rank_ptr(), nL);
+        const outOrder = new Int32Array(mem.buffer, ex.lb_out_order_ptr(), nL);
+        const outBar = new Float64Array(mem.buffer, ex.lb_out_bar_ptr(), nL);
+
+        const q = (searchInput?.value || "").trim().toLowerCase();
+        const baseLang = data.languages[baseIdx];
+        const baseName = baseLang.name;
+        const baseShort = baseLang.id === "c" ? data.run.control_label : `${baseName} (${baseLang.flags})`;
+        if (heroControlEl) heroControlEl.textContent = baseShort;
+        if (specControlEl) specControlEl.textContent = `${baseShort} = 1.000x`;
+        if (ratioLabelEl) ratioLabelEl.textContent = `Speed vs ${baseName}`;
+        if (scoreLabelEl) scoreLabelEl.textContent = `Score (${baseName}=100)`;
+        if (baselineSelect) {
+          for (const opt of baselineSelect.options) {
+            const oi = Number(opt.value);
+            const lname = data.languages[oi]?.name || opt.textContent;
+            opt.textContent = oi === baseIdx ? `${lname} (Control)` : lname;
+          }
+        }
+
+        let orderedIndices = Array.from(outOrder);
+        if (sortCol === 1 || sortCol === 11) {
+          orderedIndices.sort((a, b) => {
+            const va = sortCol === 1 ? data.languages[a].name : data.languages[a].tier;
+            const vb = sortCol === 1 ? data.languages[b].name : data.languages[b].tier;
+            return sortDir * collator.compare(va, vb);
+          });
+        }
+
+        let visible = 0;
+        const orderedRows = [];
+        for (const idx of orderedIndices) {
+          const row = rowsByIdx.get(idx);
+          if (!row) continue;
+          const matchTier = tier === "all" || row.dataset.tier === tier;
+          const matchSearch = !q || (row.dataset.search || "").includes(q);
+          row.hidden = !(matchTier && matchSearch);
+          if (!row.hidden) visible += 1;
+
+          row.classList.toggle("control-row", idx === baseIdx);
+          const ctrlTag = row.querySelector("[data-control-tag]");
+          if (ctrlTag) ctrlTag.hidden = idx !== baseIdx;
+
+          const rankEl = row.querySelector('[data-cell="rank"]');
+          if (rankEl) {
+            rankEl.textContent = String(outRank[idx]);
+            rankEl.dataset.rank = String(outRank[idx]);
+          }
+          const scoreEl = row.querySelector('[data-cell="score"]');
+          if (scoreEl) scoreEl.textContent = outScore[idx].toFixed(1);
+          const valSpan = row.querySelector('[data-val="ratio"]');
+          if (valSpan) {
+            valSpan.textContent = `${outRatio[idx].toFixed(3)}x`;
+            valSpan.classList.toggle("is-baseline", idx === baseIdx);
+          }
+          const barFill = row.querySelector('[data-bar="ratio"]');
+          if (barFill) barFill.style.width = `${outBar[idx].toFixed(1)}%`;
+          const stEl = row.querySelector('[data-cell="st"]');
+          if (stEl) stEl.textContent = `${outSt[idx].toFixed(3)}x`;
+          const mtEl = row.querySelector('[data-cell="mt"]');
+          if (mtEl) mtEl.textContent = `${outMt[idx].toFixed(3)}x`;
+          const winsEl = row.querySelector('[data-cell="wins"]');
+          if (winsEl) winsEl.textContent = String(outWins[idx]);
+          const spreadEl = row.querySelector('[data-cell="spread"]');
+          if (spreadEl) {
+            spreadEl.textContent = idx === baseIdx
+              ? "1.000x"
+              : `${outPmin[idx].toFixed(3)}–${outPmax[idx].toFixed(3)}x`;
+          }
+          orderedRows.push(row);
+        }
+
+        const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        if (useTransition && !reduced && typeof table.startViewTransition === "function") {
+          table.startViewTransition(() => reorder(orderedRows));
+        } else {
+          reorder(orderedRows);
+        }
+        if (summaryEl) {
+          summaryEl.textContent = `${visible} of ${nL} languages · ${scopeLabels[scope]} · control ${baseName}`;
+        }
+      }
+
+      function handleSort(button) {
+        const th = button.closest("th");
+        if (!th) return;
+        const col = Number(th.dataset.col);
+        const cur = th.getAttribute("aria-sort");
+        const nextDir = cur ? (cur === "ascending" ? "descending" : "ascending") : (col === 2 || col === 7 ? "descending" : "ascending");
+        for (const h of table.tHead.rows[0].cells) h.removeAttribute("aria-sort");
+        th.setAttribute("aria-sort", nextDir);
+        sortCol = col;
+        sortDir = nextDir === "ascending" ? 1 : -1;
+        refresh(true);
+        announce(`Sorted by ${button.textContent.trim()}, ${nextDir}`);
+      }
+
+      table.addEventListener("command", (ev) => {
+        if (ev.command === "--sort") handleSort(ev.source);
+      });
+      if (!("commandForElement" in HTMLButtonElement.prototype)) {
+        for (const b of table.tHead.querySelectorAll('button[command="--sort"]')) {
+          b.addEventListener("click", () => handleSort(b));
+        }
+      }
+
+      scopeTabs?.querySelectorAll("button[data-scope]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          scope = btn.dataset.scope || "all";
+          scopeTabs.querySelectorAll("button[data-scope]").forEach((b) =>
+            b.setAttribute("aria-pressed", b === btn ? "true" : "false")
+          );
+          refresh(true);
+        });
+      });
+
+      tierSelect?.addEventListener("change", () => {
+        tier = tierSelect.value || "all";
+        refresh(false);
+      });
+
+      baselineSelect?.addEventListener("change", () => {
+        baseIdx = Number(baselineSelect.value) || 0;
+        refresh(true);
+        announce(`Control switched to ${data.languages[baseIdx].name}`);
+      });
+
+      searchInput?.addEventListener("input", () => refresh(false));
+
+      if (wasmBadge) {
+        wasmBadge.textContent = "Scoring engine: langbench_core.wasm (freestanding H, @[nogc])";
+      }
+    })();
+  </script>
+</Base>

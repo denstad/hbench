@@ -1,0 +1,133 @@
+name: Add a Language to hbench & langbench.org
+description: Submit a new programming language for benchmarking and ranking on langbench.org.
+title: "Add language: <Language Name> (<compiler version>)"
+labels: ["language-submission"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this form to propose or submit a new programming language for **hbench** and **langbench.org**.
+        Read [CONTRIBUTING.md](https://github.com/hlangdev/hbench/blob/main/CONTRIBUTING.md) and [METHODOLOGY.md](https://github.com/hlangdev/hbench/blob/main/METHODOLOGY.md) first.
+        Official rankings are measured on an **AMD Ryzen 9 7950X on Linux (`x86_64`)** across 3 full interleaved passes with **C (`gcc -O3`)** as the `1.000x` (`100.0`) control.
+
+  - type: input
+    id: language_name
+    attributes:
+      label: Language Name & Short ID
+      description: Display name and proposed lowercase runner ID (used for `--langs <id>`).
+      placeholder: "Nim (id: nim)"
+    validations:
+      required: true
+
+  - type: input
+    id: extension
+    attributes:
+      label: Source File Extension
+      description: File extension used for `benchmarks/<NN_name>/bench.<ext>`.
+      placeholder: "nim"
+    validations:
+      required: true
+
+  - type: input
+    id: homepage
+    attributes:
+      label: Official Homepage & Repository URL
+      description: Link to the official website, compiler repository, and official verbatim logo asset.
+      placeholder: "https://nim-lang.org · https://github.com/nim-lang/Nim"
+    validations:
+      required: true
+
+  - type: input
+    id: logo_url
+    attributes:
+      label: Official Verbatim Logo URL & License
+      description: Direct link to the language's official logo (SVG or PNG) and its license/attribution notice for `THIRD_PARTY_NOTICES.txt`.
+      placeholder: "https://github.com/.../logo.svg (MIT)"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: tier
+    attributes:
+      label: Runtime Tier
+      options:
+        - Native AOT
+        - Managed / JIT
+        - Scripting
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Exact Compiler / Runtime Version
+      description: Output of `<compiler> --version` on Linux `x86_64`.
+      placeholder: "Nim Compiler Version 2.2.0 [Linux: amd64]"
+    validations:
+      required: true
+
+  - type: textarea
+    id: install_steps
+    attributes:
+      label: Linux x86_64 Installation Instructions
+      description: Reproducible steps to install the compiler/runtime on Debian/Ubuntu Linux `x86_64` (standard package manager, official tarball, or build from source).
+      placeholder: |
+        curl -fsSL ...
+        # or apt / tarball / source build commands
+    validations:
+      required: true
+
+  - type: textarea
+    id: build_run
+    attributes:
+      label: Standard Release Build & Run Commands
+      description: Portable release flags only (equivalent to `-O3` / `--release`; no benchmark-specific PGO, custom target-only assembly, or unsafe math shortcuts that break parity).
+      placeholder: |
+        Build: nim c -d:release --threads:on -o:<out> bench.nim
+        Run: <out>
+    validations:
+      required: true
+
+  - type: textarea
+    id: memory_threading
+    attributes:
+      label: Memory Model & Multi-Threading Notes
+      description: How `08_binary_trees` and `20_mt_binary_trees` manage memory (manual, RAII, GC, ARC, arena) and how `16`–`20` spawn 16 workers.
+      placeholder: "ORC reference counting; std/threadpool or malebolgia with 16 workers."
+    validations:
+      required: true
+
+  - type: input
+    id: pr_link
+    attributes:
+      label: Pull Request Link (if ports are ready)
+      description: Link to your PR adding `benchmarks/01_sieve/bench.<ext>` through `benchmarks/20_mt_binary_trees/bench.<ext>` plus runner/test wiring.
+      placeholder: "https://github.com/hlangdev/hbench/pull/..."
+    validations:
+      required: false
+
+  - type: textarea
+    id: parity_output
+    attributes:
+      label: 20/20 Parity Check Output
+      description: Paste the output of `python3 scripts/run.py --langs <id> --check-only` (or verify lines at https://langbench.org/submit/).
+      render: text
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: fairness_checklist
+    attributes:
+      label: Fairness & Standardization Checklist
+      description: All ranked languages on langbench.org must meet every item below.
+      options:
+        - label: Implements all 20 workloads (`01_sieve`–`20_mt_binary_trees`) with identical algorithms, constants, and SplitMix64 PRNG.
+          required: true
+        - label: Matches every required `RESULT=` checksum in `benchmarks/expected.json` (`20/20` parity).
+          required: true
+        - label: Uses standard portable release flags with no hidden C/FFI library shortcuts or precomputed answers.
+          required: true
+        - label: Toolchain is publicly installable and reproducible on Linux `x86_64` for official 3-pass re-measurement on the reference Ryzen 9 7950X host.
+          required: true
+        - label: All submitted benchmark code is contributed under the BSD-3-Clause license and contains no personal paths, emails, or secrets.
+          required: true

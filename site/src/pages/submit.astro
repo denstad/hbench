@@ -1,0 +1,202 @@
+---
+import Base from "../layouts/Base.astro";
+import data from "../data/benchmarks.json";
+
+const { workloads, site } = data;
+---
+<Base
+  title="Submit a Language | langbench.org"
+  description="Submit a new programming language or benchmark workload to langbench.org and verify RESULT= output parity in H WebAssembly."
+  canonicalPath="/submit/"
+>
+  <main id="main-content" class="page" tabindex="-1">
+    <p class="breadcrumb"><a href="/">langbench.org</a> / Submit</p>
+
+    <section class="intro">
+      <div>
+        <h1>Submit a Language or Workload</h1>
+        <p class="intro-lead">
+          Any programming language can join via pull request on <a href={site.repo} target="_blank" rel="noopener noreferrer"><code>hlangdev/hbench</code></a>. Ports must run the same algorithm, match every <code>RESULT=</code> checksum in <code>benchmarks/expected.json</code>, and are officially re-measured on our reference <strong>AMD Ryzen 9 7950X on Linux (x86_64)</strong> machine across 3 interleaved passes.
+        </p>
+      </div>
+    </section>
+
+    <section class="section">
+      <ol class="steps-grid">
+        <li>
+          <span class="step-num">01</span>
+          <h3>Fork hbench</h3>
+          <p>Clone <a href={site.repo} target="_blank" rel="noopener noreferrer"><code>hlangdev/hbench</code></a> and inspect reference ports under <code>benchmarks/&lt;NN_name&gt;/</code>.</p>
+        </li>
+        <li>
+          <span class="step-num">02</span>
+          <h3>Add your port</h3>
+          <p>Write <code>benchmarks/&lt;NN_name&gt;/bench.&lt;ext&gt;</code> using the same constants, SplitMix64 PRNG, and <code>RESULT=...</code> line.</p>
+        </li>
+        <li>
+          <span class="step-num">03</span>
+          <h3>Check parity</h3>
+          <p>Wire compilation in <code>scripts/run.py</code> and run <code>python3 scripts/run.py --langs &lt;id&gt; --check-only</code>.</p>
+        </li>
+        <li>
+          <span class="step-num">04</span>
+          <h3>Open a PR</h3>
+          <p>Submit under BSD-3-Clause with compiler version, flags, and parity output. Merged changes update <code>langbench.org</code>.</p>
+        </li>
+      </ol>
+
+      <div class="submit-tools">
+        <div class="tool-box">
+          <h3>Parity Checker (H WASM)</h3>
+          <p class="tool-sub">Paste <code>01_sieve RESULT=...</code> lines or JSON to verify byte-for-byte in <code>langbench_core.wasm</code> against all {workloads.length} official checksums.</p>
+          <label for="parity-input" class="visually-hidden">Benchmark outputs to verify</label>
+          <textarea id="parity-input" rows="8" class="mono-input" placeholder="01_sieve RESULT=5761455:17422162&#10;02_nbody RESULT=-169031665&#10;03_matmul RESULT=26242188:15750000"></textarea>
+          <div class="action-row">
+            <button type="button" class="btn primary small" id="verify-parity-btn">Verify in H WASM</button>
+            <button type="button" class="btn small" id="load-sample-parity-btn">Load Sample</button>
+            <button type="button" class="btn small" id="clear-parity-btn">Clear</button>
+          </div>
+          <div id="parity-output" class="parity-output" aria-live="polite"></div>
+        </div>
+
+        <div class="tool-box">
+          <h3>Standardized Language Submission Issue</h3>
+          <p class="tool-sub">Use the standardized GitHub Issue Form on <code>hlangdev/hbench</code> with required fields for compiler version, install commands, release flags, memory/threading notes, verbatim logo, and parity checklist.</p>
+          <div class="action-row">
+            <a
+              class="btn primary small"
+              href={`${site.repo}/issues/new?template=add-language.yml`}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Open Standardized Issue Form
+            </a>
+            <a class="btn small" href={`${site.repo}/blob/main/CONTRIBUTING.md`} target="_blank" rel="noopener noreferrer">CONTRIBUTING.md</a>
+          </div>
+          <form class="sub-form" action={`${site.repo}/issues/new`} method="get" target="_blank" rel="noopener noreferrer">
+            <input type="hidden" name="template" value="add-language.yml">
+            <div class="field">
+              <label for="issue-title">Optional pre-filled title</label>
+              <input id="issue-title" name="title" type="text" placeholder="Add language: Nim (nim 2.2.0)" required>
+            </div>
+            <div class="field">
+              <label for="issue-lang">Language name &amp; short ID</label>
+              <input id="issue-lang" name="language_name" type="text" placeholder="Nim (id: nim)">
+            </div>
+            <div class="field">
+              <label for="issue-ext">Source file extension</label>
+              <input id="issue-ext" name="extension" type="text" placeholder="nim">
+            </div>
+            <div class="field">
+              <label for="issue-home">Homepage &amp; repository URL</label>
+              <input id="issue-home" name="homepage" type="url" placeholder="https://nim-lang.org">
+            </div>
+            <div class="action-row">
+              <button type="submit" class="btn small">Pre-fill Standardized Form</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <div id="status-announcer" role="status" class="visually-hidden"></div>
+  </main>
+
+  <script is:inline>
+    (async () => {
+      const parityInput = document.getElementById("parity-input");
+      const parityOut = document.getElementById("parity-output");
+      const statusEl = document.getElementById("status-announcer");
+      if (!parityInput || !parityOut) return;
+
+      let data, ex, mem;
+      try {
+        const [dRes, wRes] = await Promise.all([fetch("/data.json"), fetch("/wasm/langbench_core.wasm")]);
+        data = await dRes.json();
+        const inst = await WebAssembly.instantiate(await wRes.arrayBuffer(), {});
+        ex = inst.instance.exports;
+        mem = ex.memory;
+      } catch (_) { return; }
+
+      const wlIdxById = Object.fromEntries(data.workloads.map((w, i) => [w.id, i]));
+      ex.lb_init(data.languages.length, data.workloads.length);
+      const enc = new TextEncoder();
+      const expBuf = new Uint8Array(mem.buffer, ex.lb_parity_exp_ptr(), 4096);
+      const inBuf = new Uint8Array(mem.buffer, ex.lb_parity_in_ptr(), 512);
+      let off = 0;
+      data.workloads.forEach((w, wi) => {
+        const b = enc.encode(w.expected_result);
+        expBuf.set(b, off);
+        ex.lb_parity_set_expected(wi, off, b.length);
+        off += b.length;
+      });
+
+      function runParity() {
+        const raw = parityInput.value.trim();
+        if (!raw) return;
+        let pairs = [];
+        if (raw.startsWith("{")) {
+          try {
+            const parsed = JSON.parse(raw);
+            const obj = parsed && typeof parsed.outputs === "object" ? parsed.outputs : parsed;
+            pairs = Object.entries(obj || {});
+          } catch (_) {
+            parityOut.textContent = "Invalid JSON input.";
+            return;
+          }
+        } else {
+          for (const line of raw.split(/\r?\n/)) {
+            const m = line.trim().match(/^([0-9]{2}_[a-z0-9_]+)\s*[:=]?\s+(RESULT=.*)$/i);
+            if (m) pairs.push([m[1], m[2].trim()]);
+          }
+        }
+        if (!pairs.length) {
+          parityOut.textContent = 'No lines matched "01_sieve RESULT=..." or JSON object.';
+          return;
+        }
+        parityOut.replaceChildren();
+        let passed = 0;
+        const rows = [];
+        for (const [wid, val] of pairs) {
+          const wi = wlIdxById[wid];
+          const bytes = enc.encode(String(val).trim());
+          let code = -1;
+          if (wi !== undefined && bytes.length <= 512) {
+            inBuf.set(bytes, 0);
+            code = ex.lb_parity_verify(wi, bytes.length);
+          }
+          if (code === 1) passed += 1;
+          const div = document.createElement("div");
+          div.className = "parity-row";
+          const left = document.createElement("span");
+          left.textContent = wid;
+          const right = document.createElement("span");
+          right.className = code === 1 ? "parity-pass" : "parity-fail";
+          right.textContent = code === 1 ? "PASS" : wi === undefined ? "UNKNOWN WORKLOAD" : `MISMATCH (expected ${data.workloads[wi].expected_result})`;
+          div.append(left, right);
+          rows.push(div);
+        }
+        const sum = document.createElement("div");
+        sum.className = "parity-row";
+        const sL = document.createElement("strong");
+        sL.textContent = `H WASM Parity: ${passed}/${pairs.length} passed`;
+        const sR = document.createElement("span");
+        sR.className = passed === pairs.length ? "parity-pass" : "parity-fail";
+        sR.textContent = passed === pairs.length ? "ALL MATCH" : `${pairs.length - passed} FAILED`;
+        sum.append(sL, sR);
+        parityOut.append(sum, ...rows);
+        if (statusEl) statusEl.textContent = `H WASM parity check: ${passed} of ${pairs.length} passed`;
+      }
+
+      document.getElementById("verify-parity-btn")?.addEventListener("click", runParity);
+      document.getElementById("load-sample-parity-btn")?.addEventListener("click", () => {
+        parityInput.value = data.workloads.slice(0, 5).map((w) => `${w.id} ${w.expected_result}`).join("\n");
+        runParity();
+      });
+      document.getElementById("clear-parity-btn")?.addEventListener("click", () => {
+        parityInput.value = "";
+        parityOut.replaceChildren();
+      });
+    })();
+  </script>
+</Base>

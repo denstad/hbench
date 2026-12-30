@@ -1,0 +1,11 @@
+blank_issues_enabled: true
+contact_links:
+  - name: langbench.org Parity Checker & Submission Guide
+    url: https://langbench.org/submit/
+    about: Check all 20 RESULT= outputs in H WebAssembly before opening a language submission.
+  - name: Contributing & Standardization Rules
+    url: https://github.com/hlangdev/hbench/blob/main/CONTRIBUTING.md
+    about: Fairness rules, runner wiring checklist, and official 3-pass Ryzen 9 7950X re-measurement policy.
+  - name: Benchmark Methodology
+    url: https://github.com/hlangdev/hbench/blob/main/METHODOLOGY.md
+    about: C-controlled scoring formulas, sampling schedule, and measurement caveats.

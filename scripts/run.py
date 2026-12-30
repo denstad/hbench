@@ -397,7 +397,7 @@ def get_lang_specs(cc: str) -> dict[str, dict]:
         return [
             "sh",
             "-c",
-            f"cd '{stage_dir}' && blood build --db '{db_dir}' bench.main --release --opt 3 -o '{out.resolve()}'",
+            f"umask 077 && chmod -R go-rwx '{stage_dir}' && cd '{stage_dir}' && blood build --db '{db_dir}' bench.main --release --opt 3 -o '{out.resolve()}'",
         ]
 
     return {

@@ -1,0 +1,138 @@
+---
+import Base from "../../layouts/Base.astro";
+import LangIcon from "../../components/LangIcon.astro";
+import data from "../../data/benchmarks.json";
+
+export function getStaticPaths() {
+  return data.languages.map((lang) => ({
+    params: { id: lang.id },
+    props: { lang },
+  }));
+}
+
+const { lang } = Astro.props;
+const { workloads, matrix_ms, pass_medians_ms, run, site } = data;
+const matrix = matrix_ms as Record<string, Record<string, number>>;
+const passMeds = pass_medians_ms as Record<string, Record<string, number[]>>;
+---
+<Base
+  title={`${lang.name} | langbench.org`}
+  description={`${lang.name} (${lang.version}) timings across 20 workloads and 3 passes on langbench.org.`}
+  canonicalPath={`/languages/${lang.id}/`}
+>
+  <main id="main-content" class="page" tabindex="-1">
+    <p class="breadcrumb"><a href="/">langbench.org</a> / <a href="/">Rankings</a> / {lang.name}</p>
+
+    <section class="intro">
+      <div class="lang-hero-head">
+        <LangIcon id={lang.id} size={46} />
+        <div>
+          <div class="lang-hero-title">
+            <h1>{lang.name}</h1>
+            <span class="tier-pill">{lang.tier}</span>
+            {lang.is_control && <span class="control-tag">Control</span>}
+          </div>
+          <p class="intro-lead">{lang.note}</p>
+        </div>
+      </div>
+
+      <div class="action-row">
+        <a class="btn small" href="/">Back to rankings</a>
+        <a class="btn small" href="/methodology/">Methodology</a>
+        <a class="btn small" href={`${site.repo}/tree/main/benchmarks`} target="_blank" rel="noopener noreferrer">Browse on GitHub</a>
+      </div>
+
+      <dl class="run-spec">
+        <div>
+          <dt>Rank &amp; Score (C=100)</dt>
+          <dd class="mono">#{lang.rank_vs_c} · Score {lang.score_c100.toFixed(1)} ({lang.geomean_vs_c.toFixed(3)}x)</dd>
+        </div>
+        <div>
+          <dt>3-Pass Spread</dt>
+          <dd class="mono">{lang.pass_min_vs_c.toFixed(3)}x – {lang.pass_max_vs_c.toFixed(3)}x</dd>
+        </div>
+        <div>
+          <dt>ST / MT / Comp 18</dt>
+          <dd class="mono">{lang.st_vs_c.toFixed(3)}x / {lang.mt_vs_c.toFixed(3)}x / {lang.compute18_vs_c.toFixed(3)}x</dd>
+        </div>
+        <div>
+          <dt>Balanced 50/50 ST/MT</dt>
+          <dd class="mono">{lang.balanced_st_mt_vs_c.toFixed(3)}x</dd>
+        </div>
+        <div>
+          <dt>Compile / Binary (med)</dt>
+          <dd class="mono">{lang.median_compile_ms.toFixed(1)} ms · {lang.median_size_kib.toFixed(1)} KiB</dd>
+        </div>
+        <div>
+          <dt>Compiler &amp; Flags</dt>
+          <dd><code>{lang.flags}</code></dd>
+        </div>
+        <div>
+          <dt>Exact Version</dt>
+          <dd class="mono">{lang.version}</dd>
+        </div>
+        <div>
+          <dt>Memory Model</dt>
+          <dd>{lang.memory}</dd>
+        </div>
+      </dl>
+    </section>
+
+    <section class="section">
+      <div class="section-head">
+        <div>
+          <h2>All 20 Workloads ({lang.name})</h2>
+          <p class="section-desc">Combined 9-sample medians and individual pass medians across {run.passes} interleaved passes on {run.cpu}.</p>
+        </div>
+      </div>
+
+      <div tabindex="0" role="region" aria-label={`${lang.name} workload results`} class="table-wrapper">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th scope="col">Workload</th>
+              <th scope="col">Mode</th>
+              <th scope="col" class="num">Combined</th>
+              <th scope="col" class="num">vs C</th>
+              <th scope="col" class="num">Pass 1</th>
+              <th scope="col" class="num">Pass 2</th>
+              <th scope="col" class="num">Pass 3</th>
+              <th scope="col">Source</th>
+            </tr>
+          </thead>
+          <tbody>
+            {workloads.map((w) => {
+              const ms = matrix[w.id][lang.id];
+              const cMs = matrix[w.id]["c"];
+              const pm = passMeds[w.id][lang.id];
+              const isBest = w.fastest_lang_id === lang.id;
+              return (
+                <tr>
+                  <th scope="row" class="mono">
+                    <a href={`/workloads/${w.id}/`}>{w.id}</a>
+                  </th>
+                  <td><span class="tag">{w.threading === "multi-threaded" ? "MT" : "ST"}</span></td>
+                  <td class={`num${isBest ? " best-cell" : ""}`}>{ms.toFixed(2)} ms</td>
+                  <td class="num">{(ms / cMs).toFixed(2)}x</td>
+                  <td class="num muted">{pm[0].toFixed(2)}</td>
+                  <td class="num muted">{pm[1].toFixed(2)}</td>
+                  <td class="num muted">{pm[2].toFixed(2)}</td>
+                  <td>
+                    <a
+                      class="mono"
+                      href={`${site.repo}/blob/main/benchmarks/${w.id}/bench.${lang.ext}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      bench.{lang.ext}
+                    </a>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+</Base>

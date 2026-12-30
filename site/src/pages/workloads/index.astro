@@ -1,0 +1,150 @@
+---
+import Base from "../../layouts/Base.astro";
+import LangIcon from "../../components/LangIcon.astro";
+import data from "../../data/benchmarks.json";
+
+const { languages, workloads, matrix_ms, run } = data;
+const matrix = matrix_ms as Record<string, Record<string, number>>;
+---
+<Base
+  title="Workloads & Matrix | langbench.org"
+  description="All 20 single-threaded and multi-threaded workloads plus the full 20x20 median timing matrix across 3 interleaved passes."
+  canonicalPath="/workloads/"
+>
+  <main id="main-content" class="page" tabindex="-1">
+    <p class="breadcrumb"><a href="/">langbench.org</a> / Workloads</p>
+
+    <section class="intro">
+      <div>
+        <h1>Workloads &amp; Results Matrix</h1>
+        <p class="intro-lead">
+          {workloads.length} workloads (15 single-threaded, 5 multi-threaded) across {languages.length} languages. Medians combine {run.cold_samples_per_cell} cold runs across {run.passes} interleaved passes.
+        </p>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="wl-grid-heading">
+      <div class="section-head">
+        <div>
+          <h2 id="wl-grid-heading">All {workloads.length} Workloads</h2>
+          <p class="section-desc">Open any workload for full {languages.length}-language bars, its required <code>RESULT=</code> line, and links to each source file.</p>
+        </div>
+      </div>
+
+      <div class="workload-grid">
+        {workloads.map((w) => (
+          <a class="workload-card" href={`/workloads/${w.id}/`}>
+            <div class="workload-card-top">
+              <span class="workload-card-id">{w.id}</span>
+              <span class="tag">{w.threading === "multi-threaded" ? "MT · 16w" : "ST"}</span>
+            </div>
+            <p class="workload-card-title">{w.name}</p>
+            <p class="workload-card-stress">{w.stress_area}</p>
+            <div class="workload-card-foot">
+              <span class="workload-winner">
+                <LangIcon id={w.fastest_lang_id} size={18} />
+                <strong>{w.fastest_lang}</strong>
+              </span>
+              <span class="mono">{w.fastest_ms.toFixed(2)} ms</span>
+            </div>
+          </a>
+        ))}
+      </div>
+    </section>
+
+    <section class="section" id="matrix" aria-labelledby="matrix-heading">
+      <div class="section-head">
+        <div>
+          <h2 id="matrix-heading">Full {workloads.length} × {languages.length} Cold-Process Matrix</h2>
+          <p class="section-desc">Combined 9-sample medians across 3 interleaved passes. Fastest language per row is highlighted.</p>
+        </div>
+        <div class="scope-tabs" role="group" aria-label="Matrix units">
+          <button type="button" class="tab-btn" id="matrix-ms-btn" aria-pressed="true">Milliseconds (ms)</button>
+          <button type="button" class="tab-btn" id="matrix-ratio-btn" aria-pressed="false">Ratio vs C (x)</button>
+        </div>
+      </div>
+
+      <div tabindex="0" role="region" aria-labelledby="matrix-caption" class="table-wrapper matrix-wrapper">
+        <table id="matrix-table" class="data-table matrix-table">
+          <caption id="matrix-caption" class="visually-hidden">Complete 20 workloads by 20 languages combined median timing matrix</caption>
+          <thead>
+            <tr>
+              <th scope="col">Workload</th>
+              {languages.map((l) => (
+                <th scope="col" class="num">
+                  <a class="lang-link" href={`/languages/${l.id}/`}>
+                    <LangIcon id={l.id} size={18} />
+                    <span class="lang-name">{l.name}</span>
+                  </a>
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody id="matrix-tbody">
+            {workloads.map((w, wi) => (
+              <tr>
+                <th scope="row" class="mono">
+                  <a href={`/workloads/${w.id}/`}>{w.id}</a>
+                </th>
+                {languages.map((l, li) => {
+                  const ms = matrix[w.id][l.id];
+                  const isBest = l.id === w.fastest_lang_id;
+                  return (
+                    <td
+                      class={`num${isBest ? " best-cell" : ""}`}
+                      data-wi={wi}
+                      data-li={li}
+                      data-ms={ms.toFixed(2)}
+                    >
+                      {ms.toFixed(2)}
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script is:inline>
+    (async () => {
+      const msBtn = document.getElementById("matrix-ms-btn");
+      const ratioBtn = document.getElementById("matrix-ratio-btn");
+      const cells = document.querySelectorAll("#matrix-tbody td[data-wi]");
+      if (!msBtn || !ratioBtn || !cells.length) return;
+
+      let data, ex, mem;
+      try {
+        const [dRes, wRes] = await Promise.all([fetch("/data.json"), fetch("/wasm/langbench_core.wasm")]);
+        data = await dRes.json();
+        const inst = await WebAssembly.instantiate(await wRes.arrayBuffer(), {});
+        ex = inst.instance.exports;
+        mem = ex.memory;
+      } catch (_) { return; }
+
+      const nL = data.languages.length;
+      const nW = data.workloads.length;
+      const cIdx = data.languages.findIndex((l) => l.id === "c");
+      ex.lb_init(nL, nW);
+      const mat = new Float64Array(mem.buffer, ex.lb_matrix_ptr(), 1024);
+      data.workloads.forEach((w, wi) => {
+        data.languages.forEach((l, li) => { mat[wi * 32 + li] = data.matrix_ms[w.id][l.id]; });
+      });
+
+      function setMode(mode) {
+        msBtn.setAttribute("aria-pressed", mode === "ms" ? "true" : "false");
+        ratioBtn.setAttribute("aria-pressed", mode === "ratio" ? "true" : "false");
+        for (const cell of cells) {
+          cell.textContent = mode === "ms"
+            ? cell.dataset.ms
+            : `${ex.lb_matrix_ratio(Number(cell.dataset.wi), Number(cell.dataset.li), cIdx).toFixed(2)}x`;
+        }
+      }
+
+      msBtn.addEventListener("click", () => setMode("ms"));
+      ratioBtn.addEventListener("click", () => setMode("ratio"));
+    })();
+  </script>
+</Base>

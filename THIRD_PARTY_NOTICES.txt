@@ -1,0 +1,108 @@
+Third-Party Notices for hbench & langbench.org
+==============================================
+
+`hbench` itself is licensed under the BSD 3-Clause License (see LICENSE).
+
+The `langbench.org` website (`site/public/logos/`) displays the official
+verbatim logos of each benchmarked programming language for nominative
+identification in benchmark results. All trademarks and logos remain the
+property of their respective owners.
+
+1. C (`site/public/logos/c.svg`)
+   - Source: https://upload.wikimedia.org/wikipedia/commons/1/18/C_Programming_Language.svg
+   - License: Public Domain (ineligible for copyright / simple geometric shapes)
+
+2. C++ (`site/public/logos/cpp.svg`)
+   - Owner: Standard C++ Foundation (isocpp.org)
+   - Source: https://github.com/isocpp/logos/blob/master/cpp_logo.svg
+   - Usage: Official ISO C++ logo used for nominative language identification.
+
+3. Zig (`site/public/logos/zig.svg`)
+   - Owner: Zig Software Foundation
+   - Source: https://github.com/ziglang/logo/blob/master/zig-mark.svg
+   - License: MIT / Zig trademark guidelines (nominative identification).
+
+4. Rust (`site/public/logos/rs.svg`)
+   - Owner: Rust Foundation (via Devicon SVG package)
+   - Source: https://github.com/devicons/devicon/blob/master/icons/rust/rust-original.svg
+   - License: CC-BY 4.0 (Rust artwork) / MIT (Devicon).
+
+5. D (`site/public/logos/d.svg`)
+   - Owner: D Language Foundation
+   - Source: https://upload.wikimedia.org/wikipedia/commons/2/24/D_Programming_Language_logo.svg
+   - License: Boost Software License 1.0 (BSL-1.0) / CC-BY-SA.
+
+6. V (`site/public/logos/v.svg`)
+   - Owner: The V Programming Language authors
+   - Source: https://github.com/vlang/v/blob/master/examples/assets/v.svg
+   - License: MIT.
+
+7. Go (`site/public/logos/go.svg`)
+   - Owner: The Go Authors / Google LLC (via Devicon SVG package)
+   - Source: https://github.com/devicons/devicon/blob/master/icons/go/go-original-wordmark.svg
+   - License: CC-BY 4.0 (Go brand) / MIT (Devicon).
+
+8. C# (`site/public/logos/cs.svg`)
+   - Owner: Microsoft / Devicon contributors
+   - Source: https://github.com/devicons/devicon/blob/master/icons/csharp/csharp-original.svg
+   - License: MIT (Devicon).
+
+9. Scala (`site/public/logos/scala.svg`)
+   - Owner: EPFL / Lightbend / Scala Center (via Devicon SVG package)
+   - Source: https://github.com/devicons/devicon/blob/master/icons/scala/scala-original.svg
+   - License: Apache-2.0 / MIT (Devicon).
+
+10. H (`site/public/logos/h.png`)
+    - Owner: The H Project (`hlangdev/h-lang`)
+    - Source: https://github.com/hlangdev/h-lang/blob/main/logo.png
+    - License: Apache-2.0.
+
+11. HV (`site/public/logos/hv.png`)
+    - Owner: The H Project (`hlangdev/hv-lang`)
+    - Source: https://github.com/hlangdev/hv-lang/blob/main/logo.png
+    - License: Apache-2.0.
+
+12. Alien (`site/public/logos/aln.svg`)
+    - Owner: Alien Language authors (`alienlang/alien`)
+    - Source: https://github.com/alienlang/alien/blob/main/docs/assets/alien-logo.svg
+    - Usage: Official Alien language logo used for nominative identification.
+
+13. Metal (`site/public/logos/metl.svg`)
+    - Owner: Metal Language authors (`ParkerrDev/metal-lang`)
+    - Source: https://github.com/ParkerrDev/metal-lang/blob/main/docs/mark.svg
+    - Usage: Official Metal language mark used for nominative identification.
+
+14. Sweat (`site/public/logos/swt.svg`)
+    - Owner: Sweat Language authors (`taserob/sweat-lang`, `sweat.sh`)
+    - Source: https://sweat.sh/assets/icons/sweat-drop.svg
+    - Usage: Official Sweat language icon used for nominative identification.
+
+15. Blood (`site/public/logos/blood.svg`)
+    - Owner: Blood Language authors (`anomalyco/blood`, `blood-lang.org`)
+    - Source: https://blood-lang.org/favicon.svg
+    - Usage: Official Blood language icon used for nominative identification.
+
+16. OCaml (`site/public/logos/ocaml.svg`)
+    - Owner: OCaml.org / INRIA (via Devicon SVG package)
+    - Source: https://github.com/devicons/devicon/blob/master/icons/ocaml/ocaml-original.svg
+    - License: MIT (Devicon).
+
+17. Ruby (`site/public/logos/rb.svg`)
+    - Owner: Yukihiro Matsumoto / Ruby Association (via Devicon SVG package)
+    - Source: https://github.com/devicons/devicon/blob/master/icons/ruby/ruby-original.svg
+    - License: CC-BY-SA 2.5 (Ruby Visual Identity) / MIT (Devicon).
+
+18. PHP (`site/public/logos/php.svg`)
+    - Owner: Colin Viebrock / The PHP Group (via Devicon SVG package)
+    - Source: https://github.com/devicons/devicon/blob/master/icons/php/php-original.svg
+    - License: CC-BY-SA 4.0 (PHP logo) / MIT (Devicon).
+
+19. Fire (`site/public/logos/fire.svg`)
+    - Owner: Fire Language authors (`justrach/firelang`)
+    - Source: https://github.com/justrach/firelang/blob/main/web/app/icon.svg
+    - License: MIT.
+
+20. Koru (`site/public/logos/koru.svg`)
+    - Owner: Koru Language authors (`korulang/koru`)
+    - Source: https://github.com/korulang/koru/blob/main/visual/avatar.svg
+    - Usage: Official Koru language avatar used for nominative identification.

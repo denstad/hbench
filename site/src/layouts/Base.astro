@@ -1,0 +1,135 @@
+---
+import "../styles/global.css";
+import LangIcon from "../components/LangIcon.astro";
+
+interface Props {
+  title: string;
+  description: string;
+  canonicalPath?: string;
+}
+
+const { title, description, canonicalPath = "/" } = Astro.props;
+const canonicalUrl = `https://langbench.org${canonicalPath}`;
+const isCurrent = (path: string) =>
+  path === "/"
+    ? canonicalPath === "/"
+    : canonicalPath === path || canonicalPath.startsWith(path);
+---
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <script is:inline>
+    try {
+      const saved = localStorage.getItem("langbench_color_scheme");
+      if (saved === "light" || saved === "dark") {
+        document.querySelector('meta[name="color-scheme"]').content = saved;
+      }
+    } catch (_) {}
+  </script>
+  <title>{title}</title>
+  <meta name="description" content={description}>
+  <meta name="theme-color" content="#0f172a">
+  <link rel="canonical" href={canonicalUrl}>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:site_name" content="langbench.org">
+  <meta property="og:url" content={canonicalUrl}>
+  <meta property="og:title" content={title}>
+  <meta property="og:description" content={description}>
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content={title}>
+  <meta name="twitter:description" content={description}>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+  <a href="#main-content" class="skip-link visually-hidden">Skip to main content</a>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="/" class="brand">
+        <img src="/favicon.svg" alt="" width="26" height="26">
+        <span>langbench<span class="brand-tld">.org</span></span>
+      </a>
+
+      <nav class="topnav" aria-label="Primary">
+        <a href="/" aria-current={isCurrent("/") ? "page" : undefined}>Rankings</a>
+        <a href="/workloads/" aria-current={isCurrent("/workloads/") ? "page" : undefined}>Workloads</a>
+        <a href="/methodology/" aria-current={isCurrent("/methodology/") ? "page" : undefined}>Methodology</a>
+        <a href="/submit/" aria-current={isCurrent("/submit/") ? "page" : undefined}>Submit</a>
+      </nav>
+
+      <div class="top-actions">
+        <a class="icon-btn" href="https://github.com/hlangdev/hbench" target="_blank" rel="noopener noreferrer" aria-label="hbench on GitHub" title="hbench on GitHub">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
+            <path d="M12 0.5C5.65 0.5 0.5 5.65 0.5 12c0 5.09 3.3 9.4 7.87 10.92 0.58 0.11 0.79-0.25 0.79-0.55v-2.1c-3.2 0.7-3.88-1.36-3.88-1.36-0.52-1.33-1.28-1.69-1.28-1.69-1.05-0.72 0.08-0.7 0.08-0.7 1.16 0.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36 0.96 0.1-0.75 0.4-1.25 0.73-1.54-2.55-0.29-5.24-1.28-5.24-5.68 0-1.25 0.45-2.28 1.18-3.08-0.12-0.29-0.51-1.46 0.11-3.04 0 0 0.97-0.31 3.16 1.18a10.9 10.9 0 0 1 5.76 0c2.19-1.49 3.16-1.18 3.16-1.18 0.62 1.58 0.23 2.75 0.11 3.04 0.74 0.8 1.18 1.83 1.18 3.08 0 4.41-2.69 5.39-5.26 5.67 0.42 0.36 0.79 1.06 0.79 2.14v3.17c0 0.31 0.21 0.67 0.8 0.55A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35 0.5 12 0.5z"/>
+          </svg>
+          <span>GitHub</span>
+        </a>
+        <button type="button" class="icon-btn theme-btn" id="theme-toggle" aria-label="Switch color theme" title="Switch color theme">
+          <svg class="theme-label-light" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"/>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/>
+          </svg>
+          <svg class="theme-label-dark" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <slot />
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div class="footer-left">
+        <a class="h-credit" href="https://h-lang.dev" target="_blank" rel="noopener noreferrer">
+          <LangIcon id="h" size={22} />
+          <span>Brought to you by the H Project</span>
+        </a>
+        <span class="footer-sep" aria-hidden="true">·</span>
+        <span class="footer-meta">
+          Build 12-29-26 · Tested on AMD Ryzen 9 7950X (Linux x86_64) · Powered by <a href="https://github.com/hlangdev/hbench" target="_blank" rel="noopener noreferrer">hbench</a> (BSD-3-Clause)
+        </span>
+      </div>
+      <div class="footer-links">
+        <a href="/methodology/">Methodology</a>
+        <a href="/workloads/">Workloads</a>
+        <a href="/submit/">Submit</a>
+        <a href="/api/results">JSON API</a>
+        <a href="https://github.com/hlangdev/hbench" target="_blank" rel="noopener noreferrer">GitHub</a>
+      </div>
+    </div>
+  </footer>
+
+  <script is:inline>
+    (() => {
+      const btn = document.getElementById("theme-toggle");
+      const meta = document.querySelector('meta[name="color-scheme"]');
+      const mq = window.matchMedia("(prefers-color-scheme: dark)");
+      const KEY = "langbench_color_scheme";
+      if (!btn || !meta) return;
+      btn.addEventListener("click", () => {
+        let saved = null;
+        try { saved = localStorage.getItem(KEY); } catch (_) {}
+        const sys = mq.matches ? "dark" : "light";
+        const cur = saved === "light" || saved === "dark" ? saved : sys;
+        const next = cur === "dark" ? "light" : "dark";
+        if (next !== sys) {
+          try { localStorage.setItem(KEY, next); } catch (_) {}
+          meta.content = next;
+        } else {
+          try { localStorage.removeItem(KEY); } catch (_) {}
+          meta.content = "light dark";
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

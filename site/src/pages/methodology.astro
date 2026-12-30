@@ -1,0 +1,199 @@
+---
+import Base from "../layouts/Base.astro";
+import LangIcon from "../components/LangIcon.astro";
+import data from "../data/benchmarks.json";
+
+const { languages, workloads, run, caveats, steady, site } = data;
+---
+<Base
+  title="Methodology | langbench.org"
+  description="Fair and equal C-controlled ranking methodology, 3-pass sampling rules, compiler versions, and caveats for langbench.org."
+  canonicalPath="/methodology/"
+>
+  <main id="main-content" class="page" tabindex="-1">
+    <p class="breadcrumb"><a href="/">langbench.org</a> / Methodology</p>
+
+    <section class="intro">
+      <div>
+        <h1>Methodology &amp; Fair Ranking System</h1>
+        <p class="intro-lead">
+          How langbench.org measures all {languages.length} languages on an <strong>AMD Ryzen 9 7950X running Linux (x86_64)</strong>, why <strong>{run.control_label}</strong> is the fixed control, and how scores are calculated without favoring any language family.
+        </p>
+        <div class="action-row" style="margin-block-start:14px">
+          <a class="btn small" href="/">Back to rankings</a>
+          <a class="btn small" href={`${site.repo}/blob/main/METHODOLOGY.md`} target="_blank" rel="noopener noreferrer">METHODOLOGY.md on GitHub</a>
+          <a class="btn small" href={`${site.repo}/blob/main/CONTRIBUTING.md`} target="_blank" rel="noopener noreferrer">CONTRIBUTING.md</a>
+        </div>
+      </div>
+
+      <dl class="run-spec">
+        <div>
+          <dt>Build</dt>
+          <dd class="mono">{run.build_id}</dd>
+        </div>
+        <div>
+          <dt>Control Language</dt>
+          <dd class="mono">{run.control_label} = 1.000x (Score 100.0)</dd>
+        </div>
+        <div>
+          <dt>Host CPU</dt>
+          <dd class="mono">{run.cpu}</dd>
+        </div>
+        <div>
+          <dt>OS / Arch</dt>
+          <dd class="mono">{run.os}</dd>
+        </div>
+        <div>
+          <dt>Cold Sampling</dt>
+          <dd class="mono">{run.passes} passes × ({run.cold_warmup_per_pass}w + {run.cold_runs_per_pass}r) = {run.total_cold_samples.toLocaleString()} samples</dd>
+        </div>
+        <div>
+          <dt>Steady Sampling</dt>
+          <dd class="mono">{run.passes} passes × ({run.steady_warmup_per_pass}w + {run.steady_runs_per_pass}r) = {run.total_steady_samples.toLocaleString()} samples</dd>
+        </div>
+      </dl>
+    </section>
+
+    <section class="section">
+      <div class="section-head">
+        <div>
+          <h2>1. Fair &amp; Equal C-Controlled Ranking Rules</h2>
+          <p class="section-desc">Every language is judged against the same control, the same 20 checksums, and the same interleaved run schedule.</p>
+        </div>
+      </div>
+
+      <div class="formula-box">
+        <div>ratio(L, w) = median_9_samples(L, w) / median_9_samples(C, w)</div>
+        <div>All-20 Ratio(L) = exp( (1/20) * sum_{"{w=1..20}"} ln(ratio(L, w)) )</div>
+        <div>Score(L) = 100.0 / Ratio(L) &nbsp;&nbsp;[C = 1.000x = 100.0; higher score / lower ratio is faster]</div>
+        <div>Balanced 50/50 ST/MT(L) = sqrt( Geomean_ST15(L) * Geomean_MT5(L) )</div>
+      </div>
+
+      <ul class="caveats-list" style="margin-block-start:18px">
+        <li><strong>C as the fixed control:</strong> C (<code>gcc -O3 -std=c11 -pthread -lm</code>) is anchored at <code>1.000x</code> (Score <code>100.0</code>) on every workload and every pass. Because geometric mean of normalized ratios is scale-invariant, switching the baseline language multiplies every ratio by a constant and never changes relative order.</li>
+        <li><strong>Strict equal weight (All 20):</strong> Each of the 20 workloads contributes an exact 5% share, regardless of whether a benchmark runs in 10 ms or 800 ms. Long workloads cannot drown out short workloads.</li>
+        <li><strong>Strict equal coverage:</strong> A language only gets ranked if it completes <code>20/20</code> workloads with exact <code>RESULT=</code> checksum parity against <code>benchmarks/expected.json</code>. Partial ports stay unranked so they cannot skew shared averages.</li>
+        <li><strong>Three passes, interleaved order:</strong> All 20 languages run together in round-robin interleaved order across 3 independent passes (9 cold timed samples per cell). Interleaving spreads thermal drift and OS background noise evenly across languages.</li>
+        <li><strong>Multiple transparent views:</strong> Use <code>Compute 18</code> to exclude <code>08_binary_trees</code> and <code>20_mt_binary_trees</code> (which compare different memory models), or <code>Balanced 50/50</code> to weight single-threaded (15) and multi-threaded (5) equally.</li>
+        <li><strong>Noise band disclosure:</strong> Each language's 3-pass <code>[min–max]</code> spread is shown directly on the rankings page. Gaps smaller than ~1–2% fall inside normal run-to-run variance.</li>
+      </ul>
+    </section>
+
+    <section class="section">
+      <div class="section-head">
+        <div>
+          <h2>2. Measurement Caveats</h2>
+          <p class="section-desc">Differences in runtimes, flags, and memory models that affect how numbers should be read.</p>
+        </div>
+      </div>
+      <ul class="caveats-list">
+        {caveats.map((c) => <li>{c}</li>)}
+      </ul>
+    </section>
+
+    <section class="section">
+      <div class="section-head">
+        <div>
+          <h2>3. Steady-State Mode (In-Process, 3 Passes)</h2>
+          <p class="section-desc">
+            Separate in-process timing (<code>--steady</code>, {run.passes} passes × ({run.steady_warmup_per_pass}w + {run.steady_runs_per_pass}r) = {run.steady_samples_per_cell} timed iterations per workload) for languages supporting the in-process harness. Kept separate from cold-process rankings.
+          </p>
+        </div>
+      </div>
+
+      <div tabindex="0" role="region" aria-label="Steady-state 3-pass summary" class="table-wrapper">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th scope="col">Language</th>
+              <th scope="col" class="num">Score (C=100)</th>
+              <th scope="col" class="num">All 20 vs C</th>
+              <th scope="col" class="num">Comp 18 vs C</th>
+              <th scope="col" class="num">ST (15)</th>
+              <th scope="col" class="num">MT (5)</th>
+            </tr>
+          </thead>
+          <tbody>
+            {steady.summary.map((s) => (
+              <tr class={s.id === "c" ? "control-row" : undefined}>
+                <th scope="row">
+                  <span class="lang-cell">
+                    <a class="lang-link" href={`/languages/${s.id}/`}>
+                      <LangIcon id={s.id} size={22} />
+                      <span class="lang-name">{s.name}</span>
+                    </a>
+                    {s.id === "c" && <span class="control-tag">Control</span>}
+                  </span>
+                </th>
+                <td class="num score-val">{s.score_c100.toFixed(1)}</td>
+                <td class="num">{s.geomean_vs_c.toFixed(3)}x</td>
+                <td class="num">{s.compute18_vs_c.toFixed(3)}x</td>
+                <td class="num">{s.st_vs_c.toFixed(3)}x</td>
+                <td class="num">{s.mt_vs_c.toFixed(3)}x</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section-head">
+        <div>
+          <h2>4. Exact Toolchains ({languages.length} Languages)</h2>
+          <p class="section-desc">Compiler versions, build flags, and memory notes recorded during Pass 1.</p>
+        </div>
+      </div>
+
+      <div tabindex="0" role="region" aria-label="Toolchain versions and flags" class="table-wrapper">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th scope="col">Language</th>
+              <th scope="col">Tier</th>
+              <th scope="col">Build / Run Flags</th>
+              <th scope="col">Exact Version</th>
+              <th scope="col">Memory &amp; Notes</th>
+            </tr>
+          </thead>
+          <tbody>
+            {languages.map((l) => (
+              <tr class={l.is_control ? "control-row" : undefined}>
+                <th scope="row">
+                  <a class="lang-link" href={`/languages/${l.id}/`}>
+                    <LangIcon id={l.id} size={22} />
+                    <span class="lang-name">{l.name}</span>
+                  </a>
+                </th>
+                <td><span class="tier-pill">{l.tier}</span></td>
+                <td><code>{l.flags}</code></td>
+                <td class="mono">{l.version}</td>
+                <td>{l.memory}. {l.note}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <h3 class="sub-heading">JSON API Endpoints</h3>
+      <div class="api-grid">
+        <div class="api-item">
+          <a href="/api/results" class="mono">GET /api/results</a>
+          <p>Full 3-pass dataset, run environment, toolchains, cold matrix, and steady-state matrix.</p>
+        </div>
+        <div class="api-item">
+          <a href="/api/languages" class="mono">GET /api/languages</a>
+          <p>All {languages.length} languages with C-control scores, ratios, spreads, compile times, and binary sizes.</p>
+        </div>
+        <div class="api-item">
+          <a href="/api/workloads" class="mono">GET /api/workloads</a>
+          <p>All {workloads.length} workloads with stress areas, fastest times, and expected checksums.</p>
+        </div>
+        <div class="api-item">
+          <code class="mono">POST /api/verify-parity</code>
+          <p>Check <code>{"{\"outputs\":{\"01_sieve\":\"RESULT=...\"}}"}</code> against official checksums.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+</Base>

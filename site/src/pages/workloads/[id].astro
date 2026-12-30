@@ -1,0 +1,102 @@
+---
+import Base from "../../layouts/Base.astro";
+import LangIcon from "../../components/LangIcon.astro";
+import data from "../../data/benchmarks.json";
+
+export function getStaticPaths() {
+  return data.workloads.map((w) => ({
+    params: { id: w.id },
+    props: { workload: w },
+  }));
+}
+
+const { workload } = Astro.props;
+const { languages, matrix_ms, run, site } = data;
+const matrix = matrix_ms as Record<string, Record<string, number>>;
+
+const ranked = languages
+  .map((lang) => ({ lang, ms: matrix[workload.id][lang.id] }))
+  .sort((a, b) => a.ms - b.ms);
+
+const fastest = ranked[0].ms;
+const cMs = matrix[workload.id]["c"];
+const maxLog = Math.log(ranked[ranked.length - 1].ms / fastest + 1);
+const pct = (ms: number) => Math.min(100, Math.max(4, (Math.log(ms / fastest + 1) / maxLog) * 100));
+---
+<Base
+  title={`${workload.id} | langbench.org`}
+  description={`${workload.name} timings across 20 languages on langbench.org.`}
+  canonicalPath={`/workloads/${workload.id}/`}
+>
+  <main id="main-content" class="page" tabindex="-1">
+    <p class="breadcrumb"><a href="/">langbench.org</a> / <a href="/workloads/">Workloads</a> / {workload.id}</p>
+
+    <section class="intro">
+      <div>
+        <h1 class="mono">{workload.id}</h1>
+        <p class="intro-lead">{workload.name}. Focus: <strong>{workload.stress_area}</strong>.</p>
+        <div class="action-row" style="margin-block-start:14px">
+          <a class="btn small" href="/workloads/">All workloads</a>
+          <a class="btn small" href={`${site.repo}/tree/main/benchmarks/${workload.id}`} target="_blank" rel="noopener noreferrer">Browse directory on GitHub</a>
+        </div>
+      </div>
+
+      <dl class="run-spec">
+        <div>
+          <dt>Execution Mode</dt>
+          <dd class="mono">{workload.threading}</dd>
+        </div>
+        <div>
+          <dt>Control (C)</dt>
+          <dd class="mono">{cMs.toFixed(2)} ms (1.00x)</dd>
+        </div>
+        <div>
+          <dt>Fastest</dt>
+          <dd class="mono">{workload.fastest_lang} ({workload.fastest_ms.toFixed(2)} ms)</dd>
+        </div>
+        <div>
+          <dt>Host</dt>
+          <dd class="mono">{run.cpu} · {run.os}</dd>
+        </div>
+      </dl>
+
+      <div class="checksum-box">
+        <span class="checksum-label">Required Parity Output</span>
+        <code>{workload.expected_result}</code>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section-head">
+        <div>
+          <h2>{languages.length}-Language Comparison ({workload.id})</h2>
+          <p class="section-desc">Combined 9-sample medians across {run.passes} interleaved passes (lower is faster). Ratio shown relative to C control ({cMs.toFixed(2)} ms).</p>
+        </div>
+      </div>
+
+      <div class="detail-bars">
+        {ranked.map(({ lang, ms }) => (
+          <div class={`wl-bar-row${lang.is_control ? " control-bar-row" : ""}`}>
+            <a class="lang-link" href={`/languages/${lang.id}/`}>
+              <LangIcon id={lang.id} size={22} />
+              <span class="lang-name">{lang.name}</span>
+            </a>
+            <span class="bar-track" aria-hidden="true">
+              <span class="bar-fill" style={`width:${pct(ms).toFixed(1)}%;background:${lang.color}`}></span>
+            </span>
+            <span class="num">{ms.toFixed(2)} ms</span>
+            <span class={`num${lang.is_control ? " is-baseline" : " muted"}`}>{(ms / cMs).toFixed(2)}x</span>
+            <a
+              class="wl-src-link"
+              href={`${site.repo}/blob/main/benchmarks/${workload.id}/bench.${lang.ext}`}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              bench.{lang.ext}
+            </a>
+          </div>
+        ))}
+      </div>
+    </section>
+  </main>
+</Base>

@@ -1,0 +1,505 @@
+# Freestanding H (@[nogc], --freestanding, --target wasm32-unknown-unknown)
+# C-controlled ranking, geomean, balanced 50/50 ST/MT, matrix ratio, and RESULT= parity engine.
+# Zero GC, zero libc, zero libm.
+
+const max_langs: I32 = 32
+const max_workloads: I32 = 32
+const max_passes: I32 = 3
+const matrix_cap: I32 = 1024
+const pass_matrix_cap: I32 = 3072
+const parity_exp_cap: I32 = 4096
+const parity_in_cap: I32 = 512
+
+g_matrix: StaticArray[F64, 1024] = StaticArray[F64, 1024].zero()
+g_pass_matrix: StaticArray[F64, 3072] = StaticArray[F64, 3072].zero()
+g_compile: StaticArray[F64, 32] = StaticArray[F64, 32].zero()
+g_size: StaticArray[F64, 32] = StaticArray[F64, 32].zero()
+g_fastest_lang: StaticArray[I32, 32] = StaticArray[I32, 32].zero()
+
+g_out_ratio: StaticArray[F64, 32] = StaticArray[F64, 32].zero()
+g_out_score: StaticArray[F64, 32] = StaticArray[F64, 32].zero()
+g_out_st: StaticArray[F64, 32] = StaticArray[F64, 32].zero()
+g_out_mt: StaticArray[F64, 32] = StaticArray[F64, 32].zero()
+g_out_comp18: StaticArray[F64, 32] = StaticArray[F64, 32].zero()
+g_out_pmin: StaticArray[F64, 32] = StaticArray[F64, 32].zero()
+g_out_pmax: StaticArray[F64, 32] = StaticArray[F64, 32].zero()
+g_out_wins: StaticArray[I32, 32] = StaticArray[I32, 32].zero()
+g_out_rank: StaticArray[I32, 32] = StaticArray[I32, 32].zero()
+g_out_order: StaticArray[I32, 32] = StaticArray[I32, 32].zero()
+g_out_bar_pct: StaticArray[F64, 32] = StaticArray[F64, 32].zero()
+
+g_parity_exp: StaticArray[U8, 4096] = StaticArray[U8, 4096].zero()
+g_parity_exp_off: StaticArray[I32, 32] = StaticArray[I32, 32].zero()
+g_parity_exp_len: StaticArray[I32, 32] = StaticArray[I32, 32].zero()
+g_parity_in: StaticArray[U8, 512] = StaticArray[U8, 512].zero()
+
+g_num_langs: I32 = 0
+g_num_workloads: I32 = 0
+
+const ln2_val: F64 = 0.69314718055994530942
+const inv_ln2_val: F64 = 1.44269504088896340736
+
+@[nogc]
+priv def f64_ln(x_in: F64) -> F64
+  if x_in <= 0.0
+    return 0.0
+  end
+  x = x_in
+  k: I32 = 0
+  while x >= 1.4142135623730951
+    x = x * 0.5
+    k = k + 1
+  end
+  while x < 0.7071067811865475
+    x = x * 2.0
+    k = k - 1
+  end
+  t = (x - 1.0) / (x + 1.0)
+  t2 = t * t
+  term = t
+  sum = t
+  i: I32 = 3
+  while i <= 23
+    term = term * t2
+    sum = sum + term / i.to_f64
+    i = i + 2
+  end
+  2.0 * sum + k.to_f64 * ln2_val
+end
+
+@[nogc]
+priv def f64_exp(x_in: F64) -> F64
+  x = x_in
+  if x > 700.0
+    x = 700.0
+  end
+  if x < -700.0
+    return 0.0
+  end
+  scaled = x * inv_ln2_val
+  k: I32 = 0
+  if scaled >= 0.0
+    k = (scaled + 0.5).to_i32
+  else
+    k = (scaled - 0.5).to_i32
+  end
+  r = x - k.to_f64 * ln2_val
+  sum = 1.0
+  term = 1.0
+  i: I32 = 1
+  while i <= 18
+    term = term * r / i.to_f64
+    sum = sum + term
+    i = i + 1
+  end
+  if k > 0
+    j: I32 = 0
+    while j < k
+      sum = sum * 2.0
+      j = j + 1
+    end
+  elsif k < 0
+    j: I32 = 0
+    neg_k = 0 - k
+    while j < neg_k
+      sum = sum * 0.5
+      j = j + 1
+    end
+  end
+  sum
+end
+
+@[nogc]
+priv def compute_subset_geomean(lang_idx: I32, base_idx: I32, mask: U32) -> F64
+  sum_log = 0.0
+  cnt: I32 = 0
+  w: I32 = 0
+  while w < g_num_workloads
+    bit: U32 = 1.to_u32 << w.to_u32
+    if (mask & bit) != 0
+      val = g_matrix[w * max_langs + lang_idx]
+      bval = g_matrix[w * max_langs + base_idx]
+      if val > 0.0 and bval > 0.0
+        sum_log = sum_log + f64_ln(val / bval)
+        cnt = cnt + 1
+      end
+    end
+    w = w + 1
+  end
+  if cnt == 0
+    return 0.0
+  end
+  f64_exp(sum_log / cnt.to_f64)
+end
+
+@[nogc]
+priv def compute_pass_subset_geomean(pass_idx: I32, lang_idx: I32, base_idx: I32, mask: U32) -> F64
+  sum_log = 0.0
+  cnt: I32 = 0
+  base_off = pass_idx * matrix_cap
+  w: I32 = 0
+  while w < g_num_workloads
+    bit: U32 = 1.to_u32 << w.to_u32
+    if (mask & bit) != 0
+      val = g_pass_matrix[base_off + w * max_langs + lang_idx]
+      bval = g_pass_matrix[base_off + w * max_langs + base_idx]
+      if val > 0.0 and bval > 0.0
+        sum_log = sum_log + f64_ln(val / bval)
+        cnt = cnt + 1
+      end
+    end
+    w = w + 1
+  end
+  if cnt == 0
+    return 0.0
+  end
+  f64_exp(sum_log / cnt.to_f64)
+end
+
+@[nogc]
+priv def sort_key_for(lang_idx: I32, sort_col: I32) -> F64
+  if sort_col == 0
+    return g_out_rank[lang_idx].to_f64
+  elsif sort_col == 2
+    return g_out_score[lang_idx]
+  elsif sort_col == 3
+    return g_out_ratio[lang_idx]
+  elsif sort_col == 4
+    return g_out_st[lang_idx]
+  elsif sort_col == 5
+    return g_out_mt[lang_idx]
+  elsif sort_col == 6
+    return g_out_comp18[lang_idx]
+  elsif sort_col == 7
+    return g_out_wins[lang_idx].to_f64
+  elsif sort_col == 8
+    return g_compile[lang_idx]
+  elsif sort_col == 9
+    return g_size[lang_idx]
+  end
+  g_out_ratio[lang_idx]
+end
+
+@[nogc]
+@[export("lb_init")]
+def lb_init(num_langs: I32, num_workloads: I32) -> Void
+  nl = num_langs
+  if nl < 0
+    nl = 0
+  end
+  if nl > max_langs
+    nl = max_langs
+  end
+  nw = num_workloads
+  if nw < 0
+    nw = 0
+  end
+  if nw > max_workloads
+    nw = max_workloads
+  end
+  g_num_langs = nl
+  g_num_workloads = nw
+end
+
+@[nogc]
+@[export("lb_matrix_ptr")]
+def lb_matrix_ptr() -> Ptr[F64]
+  &g_matrix[0]
+end
+
+@[nogc]
+@[export("lb_pass_matrix_ptr")]
+def lb_pass_matrix_ptr() -> Ptr[F64]
+  &g_pass_matrix[0]
+end
+
+@[nogc]
+@[export("lb_compile_ptr")]
+def lb_compile_ptr() -> Ptr[F64]
+  &g_compile[0]
+end
+
+@[nogc]
+@[export("lb_size_ptr")]
+def lb_size_ptr() -> Ptr[F64]
+  &g_size[0]
+end
+
+@[nogc]
+@[export("lb_fastest_ptr")]
+def lb_fastest_ptr() -> Ptr[I32]
+  &g_fastest_lang[0]
+end
+
+@[nogc]
+@[export("lb_out_ratio_ptr")]
+def lb_out_ratio_ptr() -> Ptr[F64]
+  &g_out_ratio[0]
+end
+
+@[nogc]
+@[export("lb_out_score_ptr")]
+def lb_out_score_ptr() -> Ptr[F64]
+  &g_out_score[0]
+end
+
+@[nogc]
+@[export("lb_out_st_ptr")]
+def lb_out_st_ptr() -> Ptr[F64]
+  &g_out_st[0]
+end
+
+@[nogc]
+@[export("lb_out_mt_ptr")]
+def lb_out_mt_ptr() -> Ptr[F64]
+  &g_out_mt[0]
+end
+
+@[nogc]
+@[export("lb_out_comp18_ptr")]
+def lb_out_comp18_ptr() -> Ptr[F64]
+  &g_out_comp18[0]
+end
+
+@[nogc]
+@[export("lb_out_pmin_ptr")]
+def lb_out_pmin_ptr() -> Ptr[F64]
+  &g_out_pmin[0]
+end
+
+@[nogc]
+@[export("lb_out_pmax_ptr")]
+def lb_out_pmax_ptr() -> Ptr[F64]
+  &g_out_pmax[0]
+end
+
+@[nogc]
+@[export("lb_out_wins_ptr")]
+def lb_out_wins_ptr() -> Ptr[I32]
+  &g_out_wins[0]
+end
+
+@[nogc]
+@[export("lb_out_rank_ptr")]
+def lb_out_rank_ptr() -> Ptr[I32]
+  &g_out_rank[0]
+end
+
+@[nogc]
+@[export("lb_out_order_ptr")]
+def lb_out_order_ptr() -> Ptr[I32]
+  &g_out_order[0]
+end
+
+@[nogc]
+@[export("lb_out_bar_ptr")]
+def lb_out_bar_ptr() -> Ptr[F64]
+  &g_out_bar_pct[0]
+end
+
+@[nogc]
+@[export("lb_parity_exp_ptr")]
+def lb_parity_exp_ptr() -> Ptr[U8]
+  &g_parity_exp[0]
+end
+
+@[nogc]
+@[export("lb_parity_in_ptr")]
+def lb_parity_in_ptr() -> Ptr[U8]
+  &g_parity_in[0]
+end
+
+@[nogc]
+@[export("lb_parity_set_expected")]
+def lb_parity_set_expected(wl_idx: I32, off: I32, len: I32) -> Void
+  if wl_idx < 0 or wl_idx >= max_workloads
+    return
+  end
+  if off < 0 or len < 0 or off + len > parity_exp_cap
+    return
+  end
+  g_parity_exp_off[wl_idx] = off
+  g_parity_exp_len[wl_idx] = len
+end
+
+@[nogc]
+@[export("lb_parity_verify")]
+def lb_parity_verify(wl_idx: I32, in_len: I32) -> I32
+  if wl_idx < 0 or wl_idx >= g_num_workloads
+    return -1
+  end
+  if in_len < 0 or in_len > parity_in_cap
+    return 0
+  end
+  exp_len = g_parity_exp_len[wl_idx]
+  if in_len != exp_len
+    return 0
+  end
+  base_off = g_parity_exp_off[wl_idx]
+  i: I32 = 0
+  while i < exp_len
+    if g_parity_in[i] != g_parity_exp[base_off + i]
+      return 0
+    end
+    i = i + 1
+  end
+  1
+end
+
+@[nogc]
+@[export("lb_matrix_ratio")]
+def lb_matrix_ratio(wl_idx: I32, lang_idx: I32, base_idx: I32) -> F64
+  if wl_idx < 0 or wl_idx >= g_num_workloads or lang_idx < 0 or lang_idx >= g_num_langs or base_idx < 0 or base_idx >= g_num_langs
+    return 0.0
+  end
+  b = g_matrix[wl_idx * max_langs + base_idx]
+  if b <= 0.0
+    return 0.0
+  end
+  g_matrix[wl_idx * max_langs + lang_idx] / b
+end
+
+# balanced_mode == 1 computes equal 50/50 ST/MT geometric mean: sqrt(GM(st) * GM(mt))
+@[nogc]
+@[export("lb_compute")]
+def lb_compute(scope_mask: U32, st_mask: U32, mt_mask: U32, comp18_mask: U32, balanced_mode: I32, base_idx: I32, sort_col: I32, sort_dir: I32) -> I32
+  n = g_num_langs
+  if n <= 0 or base_idx < 0 or base_idx >= n
+    return 0
+  end
+
+  max_log = 1.0
+  l: I32 = 0
+  while l < n
+    st_r = compute_subset_geomean(l, base_idx, st_mask)
+    mt_r = compute_subset_geomean(l, base_idx, mt_mask)
+    c18_r = compute_subset_geomean(l, base_idx, comp18_mask)
+    r = 0.0
+    if balanced_mode == 1
+      r = f64_exp(0.5 * (f64_ln(st_r) + f64_ln(mt_r)))
+    else
+      r = compute_subset_geomean(l, base_idx, scope_mask)
+    end
+    g_out_ratio[l] = r
+    if r > 0.0
+      g_out_score[l] = 100.0 / r
+    else
+      g_out_score[l] = 0.0
+    end
+    g_out_st[l] = st_r
+    g_out_mt[l] = mt_r
+    g_out_comp18[l] = c18_r
+
+    pmin = 1000000000.0
+    pmax = 0.0
+    p: I32 = 0
+    while p < max_passes
+      pr = 0.0
+      if balanced_mode == 1
+        pst = compute_pass_subset_geomean(p, l, base_idx, st_mask)
+        pmt = compute_pass_subset_geomean(p, l, base_idx, mt_mask)
+        if pst > 0.0 and pmt > 0.0
+          pr = f64_exp(0.5 * (f64_ln(pst) + f64_ln(pmt)))
+        end
+      else
+        pr = compute_pass_subset_geomean(p, l, base_idx, scope_mask)
+      end
+      if pr > 0.0
+        if pr < pmin
+          pmin = pr
+        end
+        if pr > pmax
+          pmax = pr
+        end
+      end
+      p = p + 1
+    end
+    if pmax <= 0.0
+      g_out_pmin[l] = r
+      g_out_pmax[l] = r
+    else
+      g_out_pmin[l] = pmin
+      g_out_pmax[l] = pmax
+    end
+
+    wins: I32 = 0
+    w: I32 = 0
+    while w < g_num_workloads
+      bit: U32 = 1.to_u32 << w.to_u32
+      if (scope_mask & bit) != 0 and g_fastest_lang[w] == l
+        wins = wins + 1
+      end
+      w = w + 1
+    end
+    g_out_wins[l] = wins
+
+    clamped = r
+    if clamped < 0.1
+      clamped = 0.1
+    end
+    lv = f64_ln(clamped + 1.0)
+    if lv > max_log
+      max_log = lv
+    end
+
+    g_out_order[l] = l
+    l = l + 1
+  end
+
+  l = 0
+  while l < n
+    clamped = g_out_ratio[l]
+    if clamped < 0.1
+      clamped = 0.1
+    end
+    pct = (f64_ln(clamped + 1.0) / max_log) * 100.0
+    if pct < 4.0
+      pct = 4.0
+    end
+    if pct > 100.0
+      pct = 100.0
+    end
+    g_out_bar_pct[l] = pct
+    l = l + 1
+  end
+
+  i: I32 = 1
+  while i < n
+    cur = g_out_order[i]
+    cur_r = g_out_ratio[cur]
+    j = i - 1
+    while j >= 0 and g_out_ratio[g_out_order[j]] > cur_r
+      g_out_order[j + 1] = g_out_order[j]
+      j = j - 1
+    end
+    g_out_order[j + 1] = cur
+    i = i + 1
+  end
+
+  k: I32 = 0
+  while k < n
+    g_out_rank[g_out_order[k]] = k + 1
+    k = k + 1
+  end
+
+  if sort_col >= 0
+    dir = 1.0
+    if sort_dir < 0
+      dir = -1.0
+    end
+    i = 1
+    while i < n
+      cur = g_out_order[i]
+      cur_key = sort_key_for(cur, sort_col) * dir
+      j = i - 1
+      while j >= 0 and (sort_key_for(g_out_order[j], sort_col) * dir) > cur_key
+        g_out_order[j + 1] = g_out_order[j]
+        j = j - 1
+      end
+      g_out_order[j + 1] = cur
+      i = i + 1
+    end
+  end
+
+  n
+end
