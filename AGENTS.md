@@ -5,6 +5,8 @@ Short guide for contributors and coding agents adding languages, workloads, conc
 Reference: [METHODOLOGY.md](METHODOLOGY.md) · [CONTRIBUTING.md](CONTRIBUTING.md) · [BENCHMARKS.md](BENCHMARKS.md)
 
 ## Core Rules
+- **Up-to-date language versions (Hard Rule):** Every language benchmarked in `hbench` must use its current up-to-date stable release compiler/runtime (never outdated distro-frozen toolchains when a newer stable release is available).
+- **Active development policy (3-month rule):** Languages that are discontinued or have not received upstream updates in 3 months are automatically removed from the benchmark suite.
 - **Output parity first:** Every workload must print the exact deterministic `RESULT=...` line matching `benchmarks/expected.json` (and `conciseness/01_log_report/expected.txt` for conciseness) before timings, Peak RSS, or SLOC scores are recorded.
 - **H benchmarks use `--no-gc` / `@[nogc]`:** Speed and memory benchmarks for **H** (`.hln`) use `@[nogc]` / `hlc -O3 --no-gc` only unless specifically profiling GC behavior. Conciseness ports (which do not measure speed or memory) use standard idiomatic `hlc -O2`. Always refer to **H** and **HV** (never `"H-lang"` or `"HV-lang"`).
 - **Reproducible reporting:** Record exact warmup count, timed run count, OS/arch, CPU, and exact compiler versions with every published result. Do not hand-edit `results/*.json` with timings or RSS numbers from a different host.

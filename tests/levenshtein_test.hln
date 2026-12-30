@@ -170,6 +170,23 @@ def test_strip_comments_all_languages() -> Void
   fire_out = lev.strip_comments("let s := \"-- keep\" -- drop\n", "fire")
   test.assert(str.contains(fire_out, "\"-- keep\""), "fire preserves double-dash inside string")
   test.assert(!str.contains(fire_out, "drop"), "fire strips double-dash line comment")
+
+  nim_out = lev.strip_comments("let s = \"# keep\" #[ nested #[ in ]# out ]# # drop\n", "nim")
+  test.assert(str.contains(nim_out, "\"# keep\""), "nim preserves hash inside string")
+  test.assert(!str.contains(nim_out, "nested") and !str.contains(nim_out, "drop"), "nim strips block and line comments")
+
+  lua_out = lev.strip_comments("local s = \"-- keep\" --[[ blk ]] -- drop\n", "lua")
+  test.assert(str.contains(lua_out, "\"-- keep\""), "lua preserves dash inside string")
+  test.assert(!str.contains(lua_out, "blk") and !str.contains(lua_out, "drop"), "lua strips block and line comments")
+
+  hs_out = lev.strip_comments("s = \"-- keep\" {- outer {- in -} -} -- drop\n", "hs")
+  test.assert(str.contains(hs_out, "\"-- keep\""), "hs preserves dash inside string")
+  test.assert(!str.contains(hs_out, "outer") and !str.contains(hs_out, "drop"), "hs strips nested block and line comments")
+
+  j_out = lev.strip_comments("s =. 'NB. keep' NB. drop\nx =. +/\"1 y\n", "j")
+  test.assert(str.contains(j_out, "'NB. keep'"), "j preserves NB. inside single-quoted string")
+  test.assert(str.contains(j_out, "+/\"1"), "j preserves rank conjunction double-quote")
+  test.assert(!str.contains(j_out, "drop"), "j strips NB. line comment")
 end
 
 def test_normalize_and_formatting() -> Void
@@ -194,17 +211,17 @@ def test_normalize_and_formatting() -> Void
 end
 
 def test_mds_and_mst_properties() -> Void
-  mat = StaticArray[F64, 400].zero()
+  mat = StaticArray[F64, 1024].zero()
   i: Usize = 0
-  while i < 20
+  while i < 32
     j: Usize = 0
-    while j < 20
+    while j < 32
       if i != j
         diff = (i.to_i32 - j.to_i32)
         if diff < 0
           diff = -diff
         end
-        mat[i * 20 + j] = diff.to_f64 * 0.1
+        mat[i * 32 + j] = diff.to_f64 * 0.1
       end
       j += 1
     end
@@ -213,7 +230,7 @@ def test_mds_and_mst_properties() -> Void
   mds = lev.compute_mds_2d(mat)
   test.assert(mds.var_exp > 0.9, "1D metric variance explained > 0.9")
   mst = lev.compute_mst(mat)
-  test.assert_eq_i64(mst.count.to_i64, 19, "mst edge count for 20 nodes")
+  test.assert_eq_i64(mst.count.to_i64, 31, "mst edge count for 32 nodes")
 end
 
 def test_dataset_and_scope_views() -> Void
@@ -221,7 +238,7 @@ def test_dataset_and_scope_views() -> Void
   ds = lev.compute_dataset(root)
   test.assert_eq_str(ds.error_msg, "", "dataset loads without error")
   test.assert_eq_u64(ds.benchmarks.len.to_u64, 20, "all 20 benchmarks loaded")
-  test.assert_eq_i64(ds.total_files.to_i64, 400, "20x20 = 400 source files")
+  test.assert_eq_i64(ds.total_files.to_i64, 640, "20x32 = 640 source files")
   test.assert(ds.total_loc > 1000, "total_loc > 1000")
 
   # All, ST, MT, and single-benchmark scope checks
@@ -229,7 +246,7 @@ def test_dataset_and_scope_views() -> Void
   si: Usize = 0
   while si < scopes.len
     sv = ds.build_scope_view(scopes[si].to_i32, lev.metric_token)
-    test.assert_eq_i64(sv.mst.count.to_i64, 19, "scope mst has 19 edges")
+    test.assert_eq_i64(sv.mst.count.to_i64, 31, "scope mst has 31 edges")
     test.assert(sv.min_dist <= sv.mean_dist and sv.mean_dist <= sv.max_dist, "scope min <= mean <= max")
     test.assert(sv.mds.var_exp > 0.0, "scope MDS variance explained > 0")
     i: Usize = 0

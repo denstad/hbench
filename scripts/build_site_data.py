@@ -42,6 +42,18 @@ LANG_META = {
     "php": {"name": "PHP", "ext": "php", "tier": "Scripting", "flags": "php -d opcache.jit=tracing (ZTS + ext-parallel)", "memory": "Refcount + cycle GC", "note": "Tracing JIT + ext-parallel for MT; size is script only."},
     "fire": {"name": "Fire", "ext": "fire", "tier": "Native AOT", "flags": "fire build --fast", "memory": "Index-arena ByteBuf", "note": "Flat index arenas on binary trees; parFor thread pool caps below 16 threads."},
     "koru": {"name": "Koru", "ext": "kz", "tier": "Native AOT", "flags": "koruc -OReleaseFast", "memory": "Manual / Zig backend", "note": "Compiles via koruc targeting Zig ReleaseFast."},
+    "nim": {"name": "Nim", "ext": "nim", "tier": "Native AOT", "flags": "nim c -d:release --threads:on", "memory": "ORC (ARC + cycle collector)", "note": "Compiles to C with Nim 2.4 ORC memory management and native OS threads."},
+    "lua": {"name": "Lua", "ext": "lua", "tier": "Scripting", "flags": "lua (5.5.1)", "memory": "Incremental/generational GC", "note": "Reference PUC-Rio Lua 5.5.1 interpreter; child lua worker processes via io.popen for MT; size is script only."},
+    "ts": {"name": "TypeScript", "ext": "ts", "tier": "Managed / JIT", "flags": "node (native TS strip-types)", "memory": "V8 Generational GC", "note": "Runs TypeScript natively on Node.js 26 V8 with worker_threads for MT; size is script only."},
+    "fs": {"name": "F#", "ext": "fs", "tier": "Managed / JIT", "flags": "fsc.dll --optimize+ / dotnet", "memory": "Generational GC (.NET)", "note": "Cold runs include .NET startup and JIT; size is managed .dll only."},
+    "hs": {"name": "Haskell", "ext": "hs", "tier": "Native AOT", "flags": "ghc -O2 -threaded -rtsopts", "memory": "Generational GC (GHC RTS)", "note": "Compiled with GHC 9.14.2; MT workloads run with +RTS -N16 -RTS."},
+    "kt": {"name": "Kotlin", "ext": "kt", "tier": "Managed / JIT", "flags": "kotlinc -include-runtime / java -jar", "memory": "JVM GC", "note": "Cold runs include JVM startup and JIT; size is .jar with Kotlin stdlib."},
+    "swift": {"name": "Swift", "ext": "swift", "tier": "Native AOT", "flags": "swiftc -O", "memory": "ARC", "note": "Swift 6.4.4 native release builds with ARC and OS threads for MT."},
+    "dart": {"name": "Dart", "ext": "dart", "tier": "Native AOT", "flags": "dart compile exe", "memory": "Generational GC (Dart AOT)", "note": "Ahead-of-time native snapshot executable via dart compile exe; Isolates for MT."},
+    "cr": {"name": "Crystal", "ext": "cr", "tier": "Native AOT", "flags": "crystal build --release --no-debug", "memory": "Boehm GC", "note": "Crystal 1.22.3 LLVM AOT release builds with parallel execution contexts for MT."},
+    "ex": {"name": "Elixir", "ext": "ex", "tier": "Managed / JIT", "flags": "elixirc / elixir (OTP 29 JIT)", "memory": "Per-process BEAM GC", "note": "Precompiled BEAM bytecode running on Erlang/OTP 29 JIT with Task.async_stream for MT; size is .beam only."},
+    "dew": {"name": "Dewdrop", "ext": "dew", "tier": "Native AOT", "flags": "dew build --opt release", "memory": "Manual / region (zero-GC)", "note": "Self-hosted direct-to-SSA compiler emitting static zero-libc native x86_64 binaries."},
+    "mach": {"name": "Mach", "ext": "mach", "tier": "Native AOT", "flags": "mach build -O --no-debug", "memory": "Manual (zero-GC)", "note": "Self-hosted compiler and linker with zero-libc Mach stdlib targeting native x86_64."},
 }
 
 
@@ -68,6 +80,7 @@ def geomean(vals: list[float]) -> float:
 def clean_version(raw: str) -> str:
     s = raw.strip().rstrip(":")
     s = re.sub(r"\s*\(ZTS zig sh: zig: command not found\)", " (ZTS)", s)
+    s = re.sub(r"\b(\d+\.\d+\.\d+)\.(\d+)\b", r"\1-\2", s)
     return s
 
 
@@ -345,7 +358,7 @@ def build_dataset(snapshot: dict) -> dict:
             "license": "BSD-3-Clause",
         },
         "run": {
-            "build_id": snapshot.get("build_id", "12-29-26"),
+            "build_id": snapshot.get("build_id", "12-30-26"),
             "passes": snapshot["passes"],
             "cold_warmup_per_pass": snapshot["cold_warmup_per_pass"],
             "cold_runs_per_pass": snapshot["cold_runs_per_pass"],
@@ -366,10 +379,10 @@ def build_dataset(snapshot: dict) -> dict:
             "Cold runs measure full process lifetime, including startup, runtime init, and JIT warmup.",
             "C (gcc -O3 -std=c11 -pthread -lm) is fixed as the 1.000x (Score 100.0) control in every pass and every workload.",
             "Only languages with 20/20 verified RESULT= output parity receive a rank.",
-            "08_binary_trees and 20_mt_binary_trees use different memory strategies across languages: manual/RAII (C, C++, Zig, H --no-gc, Koru), Box ownership (Rust, Blood, Sweat), static arenas (Metal), flat index arenas (Fire), and GC/managed runtimes (HV, Alien, D, V, Go, C#, Scala, OCaml, PHP, Ruby). Use the Compute 18 view to exclude them.",
-            "Default release flags differ in ISA and safety defaults: Alien emits AVX2/FMA3 on x86_64; Rust, Go, C#, Blood, Alien, and Sweat keep bounds checks on while C, C++, H (--no-gc), and D (-boundscheck=off) use unchecked compute indexing.",
+            "08_binary_trees and 20_mt_binary_trees use different memory strategies across languages: manual/RAII (C, C++, Zig, H --no-gc, Koru, Dewdrop, Mach), Box ownership (Rust, Blood, Sweat), ARC/ORC (Swift, Nim), static arenas (Metal), flat index arenas (Fire), and GC/managed runtimes (HV, Alien, D, V, Go, Crystal, Haskell, Dart, OCaml, Kotlin, C#, F#, Scala, TypeScript, PHP, Elixir, Lua, Ruby). Use the Compute 18 view to exclude them.",
+            "Default release flags differ in ISA and safety defaults: Alien emits AVX2/FMA3 on x86_64; Rust, Go, C#, F#, Kotlin, Swift, Blood, Alien, and Sweat keep bounds checks on while C, C++, H (--no-gc), and D (-boundscheck=off) use unchecked compute indexing.",
             "HV runs inside its Dual-Plane Broker/Target seccomp-bpf + Landlock sandbox on every timed run.",
-            "Reported binary sizes for C# (.dll), Scala (.jar), PHP (.php), and Ruby (.rb) exclude the shared runtime/VM.",
+            "Reported binary sizes for C# (.dll), F# (.dll), Kotlin (.jar), Scala (.jar), Elixir (.beam), TypeScript (.ts), PHP (.php), Lua (.lua), and Ruby (.rb) exclude the shared runtime/VM.",
             "Small gaps (~1-2%) fall within run-to-run noise; inspect the 3-pass [min-max] spread before treating close ranks as distinct.",
         ],
         "languages": lang_records,

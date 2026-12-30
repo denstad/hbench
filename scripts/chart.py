@@ -37,6 +37,18 @@ LANG_PRETTY = {
     "swt": "Sweat",
     "fire": "Fire",
     "koru": "Koru",
+    "nim": "Nim",
+    "lua": "Lua",
+    "ts": "TypeScript",
+    "fs": "F#",
+    "hs": "Haskell",
+    "kt": "Kotlin",
+    "swift": "Swift",
+    "dart": "Dart",
+    "cr": "Crystal",
+    "ex": "Elixir",
+    "dew": "Dewdrop",
+    "mach": "Mach",
 }
 
 LANG_HEX = {
@@ -60,6 +72,18 @@ LANG_HEX = {
     "Sweat": "#b8cc4a",
     "Fire": "#f97316",
     "Koru": "#14b8a6",
+    "Nim": "#eab308",
+    "Lua": "#2c5aa0",
+    "TypeScript": "#3178c6",
+    "F#": "#30b9db",
+    "Haskell": "#8f6ac8",
+    "Kotlin": "#7f52ff",
+    "Swift": "#f05138",
+    "Dart": "#00b4ab",
+    "Crystal": "#776791",
+    "Elixir": "#8847b9",
+    "Dewdrop": "#1b8a4b",
+    "Mach": "#e11d90",
 }
 
 

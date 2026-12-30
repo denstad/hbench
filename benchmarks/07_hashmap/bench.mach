@@ -1,0 +1,179 @@
+use A: std.allocator;
+use std.allocator.page;
+use std.print;
+use std.runtime;
+use std.types.bool.bool;
+use std.types.bool.false;
+use std.types.bool.true;
+use std.types.error.err;
+use std.types.result.res;
+use std.types.size.usize;
+
+rec HashMap {
+    alloc:  *A.Allocator;
+    keys:   *u64;
+    vals:   *u64;
+    states: *u8;
+    cap:    usize;
+    count:  usize;
+    used:   usize;
+}
+
+#[inline("always")]
+fun mix64(x0: u64) u64 {
+    var x: u64 = x0 + 0x9E3779B97F4A7C15;
+    x = (x ^ (x >> 30)) * 0xBF58476D1CE4E5B9;
+    x = (x ^ (x >> 27)) * 0x94D049BB133111EB;
+    ret x ^ (x >> 31);
+}
+
+fun hm_alloc(m: *HashMap, a: *A.Allocator, cap: usize) bool {
+    val mk: res[*u64, A.Error] = A.allocate[u64](a, cap);
+    if (sel mk.err) { ret false; }
+    val mv: res[*u64, A.Error] = A.allocate[u64](a, cap);
+    if (sel mv.err) { ret false; }
+    val ms: res[*u8, A.Error] = A.zallocate[u8](a, cap);
+    if (sel ms.err) { ret false; }
+    m.alloc  = a;
+    m.keys   = mk.ok;
+    m.vals   = mv.ok;
+    m.states = ms.ok;
+    m.cap    = cap;
+    m.count  = 0;
+    m.used   = 0;
+    ret true;
+}
+
+fun hm_free(m: *HashMap) {
+    A.deallocate[u64](m.alloc, m.keys, m.cap);
+    A.deallocate[u64](m.alloc, m.vals, m.cap);
+    A.deallocate[u8](m.alloc, m.states, m.cap);
+}
+
+fun hm_rehash(m: *HashMap, new_cap: usize) bool {
+    val ok:   *u64  = m.keys;
+    val ov:   *u64  = m.vals;
+    val os:   *u8   = m.states;
+    val ocap: usize = m.cap;
+    val a:    *A.Allocator = m.alloc;
+    if (!hm_alloc(m, a, new_cap)) { ret false; }
+    var i: usize = 0;
+    for (i < ocap) {
+        if (os[i] == 1) {
+            hm_put(m, ok[i], ov[i]);
+        }
+        i = i + 1;
+    }
+    A.deallocate[u64](a, ok, ocap);
+    A.deallocate[u64](a, ov, ocap);
+    A.deallocate[u8](a, os, ocap);
+    ret true;
+}
+
+fun hm_put(m: *HashMap, key: u64, value: u64) {
+    if ((m.used + 1) * 10 >= m.cap * 7) {
+        var next_cap: usize = m.cap * 2;
+        if (m.count * 2 < m.cap) { next_cap = m.cap; }
+        hm_rehash(m, next_cap);
+    }
+    val mask:       usize = m.cap - 1;
+    var idx:        usize = (mix64(key)::usize) & mask;
+    val no_tomb:    usize = ~(0::usize);
+    var first_tomb: usize = no_tomb;
+    for {
+        val st: u8 = m.states[idx];
+        if (st == 0) {
+            var target: usize = idx;
+            if (first_tomb != no_tomb) {
+                target = first_tomb;
+            }
+            or {
+                m.used = m.used + 1;
+            }
+            m.keys[target]   = key;
+            m.vals[target]   = value;
+            m.states[target] = 1;
+            m.count          = m.count + 1;
+            ret;
+        }
+        if (st == 1 && m.keys[idx] == key) {
+            m.vals[idx] = value;
+            ret;
+        }
+        if (st == 2 && first_tomb == no_tomb) {
+            first_tomb = idx;
+        }
+        idx = (idx + 1) & mask;
+    }
+}
+
+fun hm_get(m: *HashMap, key: u64, out: *u64) bool {
+    val mask: usize = m.cap - 1;
+    var idx:  usize = (mix64(key)::usize) & mask;
+    for {
+        val st: u8 = m.states[idx];
+        if (st == 0) { ret false; }
+        if (st == 1 && m.keys[idx] == key) {
+            @out = m.vals[idx];
+            ret true;
+        }
+        idx = (idx + 1) & mask;
+    }
+}
+
+fun hm_del(m: *HashMap, key: u64) bool {
+    val mask: usize = m.cap - 1;
+    var idx:  usize = (mix64(key)::usize) & mask;
+    for {
+        val st: u8 = m.states[idx];
+        if (st == 0) { ret false; }
+        if (st == 1 && m.keys[idx] == key) {
+            m.states[idx] = 2;
+            m.count       = m.count - 1;
+            ret true;
+        }
+        idx = (idx + 1) & mask;
+    }
+}
+
+#[symbol("main")]
+fun main(argc: i64, argv: **u8) i64 {
+    var a:    A.Allocator;
+    val made: err[A.Error] = page.make(?a);
+    if (sel made.err) { ret 1; }
+
+    var m: HashMap;
+    if (!hm_alloc(?m, ?a, 16)) { ret 1; }
+    fin { hm_free(?m); }
+
+    var i: u64 = 0;
+    for (i < 1500000) {
+        hm_put(?m, mix64(i + 1), i * 3 + 7);
+        i = i + 1;
+    }
+    i = 0;
+    for (i < 500000) {
+        hm_del(?m, mix64(i + 1));
+        i = i + 1;
+    }
+    i = 1500000;
+    for (i < 2000000) {
+        hm_put(?m, mix64(i + 1), i * 3 + 7);
+        i = i + 1;
+    }
+
+    var found: u64 = 0;
+    var vsum:  u64 = 0;
+    i = 0;
+    for (i < 2000000) {
+        var v: u64 = 0;
+        if (hm_get(?m, mix64(i + 1), ?v)) {
+            found = found + 1;
+            vsum  = vsum + v;
+        }
+        i = i + 1;
+    }
+
+    print.printlnf("RESULT={}:{}:{}", m.count, found, vsum);
+    ret 0;
+}

@@ -1,0 +1,90 @@
+use A: std.allocator;
+use std.allocator.page;
+use std.print;
+use std.runtime;
+use std.types.error.err;
+use std.types.result.res;
+use std.types.size.usize;
+
+fun scale_i64(v: f64) i64 {
+    var bias: f64 = 0.5;
+    if (v < 0.0) { bias = -0.5; }
+    ret (v * 1000000.0 + bias)::i64;
+}
+
+fun run_matmul(alloc: *A.Allocator, n: usize, out_trace: *i64, out_sample: *i64) i64 {
+    val nn: usize = n * n;
+    val ma: res[*f64, A.Error] = A.allocate[f64](alloc, nn);
+    if (sel ma.err) { ret 1; }
+    val a: *f64 = ma.ok;
+    fin { A.deallocate[f64](alloc, a, nn); }
+
+    val mb: res[*f64, A.Error] = A.allocate[f64](alloc, nn);
+    if (sel mb.err) { ret 1; }
+    val b: *f64 = mb.ok;
+    fin { A.deallocate[f64](alloc, b, nn); }
+
+    val mc: res[*f64, A.Error] = A.zallocate[f64](alloc, nn);
+    if (sel mc.err) { ret 1; }
+    val c: *f64 = mc.ok;
+    fin { A.deallocate[f64](alloc, c, nn); }
+
+    var i: usize = 0;
+    for (i < n) {
+        var j: usize = 0;
+        for (j < n) {
+            a[i * n + j] = (((i * 131 + j * 17) % 1024)::f64 - 512.0) / 512.0;
+            b[i * n + j] = (((i * 37 + j * 97) % 1024)::f64 - 512.0) / 512.0;
+            j = j + 1;
+        }
+        i = i + 1;
+    }
+
+    i = 0;
+    for (i < n) {
+        val ci: *f64 = ?c[i * n];
+        var k:  usize = 0;
+        for (k < n) {
+            val aik: f64  = a[i * n + k];
+            val bk:  *f64 = ?b[k * n];
+            var j:   usize = 0;
+            for (j < n) {
+                ci[j] = ci[j] + aik * bk[j];
+                j = j + 1;
+            }
+            k = k + 1;
+        }
+        i = i + 1;
+    }
+
+    var trace: f64 = 0.0;
+    i = 0;
+    for (i < n) {
+        trace = trace + c[i * n + i];
+        i = i + 1;
+    }
+
+    var sample: f64   = 0.0;
+    var idx:    usize = 0;
+    for (idx < nn) {
+        sample = sample + c[idx];
+        idx = idx + 7;
+    }
+
+    @out_trace  = scale_i64(trace);
+    @out_sample = scale_i64(sample);
+    ret 0;
+}
+
+#[symbol("main")]
+fun main(argc: i64, argv: **u8) i64 {
+    var alloc: A.Allocator;
+    val made:  err[A.Error] = page.make(?alloc);
+    if (sel made.err) { ret 1; }
+
+    var tr: i64 = 0;
+    var sp: i64 = 0;
+    if (run_matmul(?alloc, 512, ?tr, ?sp) != 0) { ret 1; }
+    print.printlnf("RESULT={}:{}", tr, sp);
+    ret 0;
+}

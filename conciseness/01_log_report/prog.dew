@@ -1,0 +1,197 @@
+struct Service {
+    name_start: U32
+    name_end: U32
+    mut count: U64
+    mut errors: U64
+    mut bytes: U64
+    mut sum_lat: U64
+    mut min_ms: U64
+    mut avg_ms: U64
+    mut p95_ms: U64
+    mut max_ms: U64
+}
+
+fn parse_uint(buf: &Array<U8>, start: U32, end: U32) -> I64 {
+    if start >= end { return -1i64; }
+    var val: I64 = 0i64;
+    var i = start;
+    while i < end {
+        let c = buf[i];
+        if c < b'0' || c > b'9' { return -1i64; }
+        val = val * 10i64 + i64_from_i32(reinterpret::<I32>(u32_from_u8(c - b'0')));
+        i = i + 1u32;
+    }
+    val
+}
+
+fn service_before(raw: &Array<U8>, a: Service, b: Service) -> Bool {
+    if a.errors != b.errors { return a.errors > b.errors; }
+    if a.p95_ms != b.p95_ms { return a.p95_ms > b.p95_ms; }
+    bytes_slice_compare(raw, a.name_start, a.name_end, b.name_start, b.name_end) < 0i32
+}
+
+fn write_kv(w: &Writer, prefix: String, val: U64) -> Unit {
+    let _ = w.write_str(prefix);
+    let _ = w.write_dec_u64(val);
+}
+
+pub fn main() -> I32 {
+    let raw: Array<U8> = [];
+    if read_in_all(&raw, 16777216u32) is Err(_) { return 1i32; }
+
+    var header_seen = false;
+    var matched: U64 = 0u64;
+    var filtered: U64 = 0u64;
+    var malformed: U64 = 0u64;
+
+    let services: Array<Service> = [];
+    let lat_svc: Array<U32> = [];
+    let lat_val: Array<U64> = [];
+
+    let total = raw.length;
+    var pos: U32 = 0u32;
+    while pos < total {
+        var line_end = pos;
+        while line_end < total && raw[line_end] != b'\n' { line_end = line_end + 1u32; }
+        let bounds = bytes_slice_trim_bounds(&raw, pos, line_end);
+        let s = u32_low(bounds);
+        let e = u32_high(bounds);
+        pos = if line_end < total { line_end + 1u32 } else { total };
+
+        if s == e || raw[s] == b'#' { continue; }
+        if !header_seen && bytes_slice_eq_str(&raw, s, e, "ts,env,service,path,status,latency_ms,bytes") {
+            header_seen = true;
+            continue;
+        }
+
+        let fs: Array<U32> = [];
+        let fe: Array<U32> = [];
+        var cur = s;
+        while fs.length < 8u32 {
+            var comma = cur;
+            while comma < e && raw[comma] != b',' { comma = comma + 1u32; }
+            fs.push(cur);
+            fe.push(comma);
+            if comma == e { break; }
+            cur = comma + 1u32;
+        }
+
+        if fs.length != 7u32 || fs[1u32] == fe[1u32] || fs[2u32] == fe[2u32] || fs[3u32] == fe[3u32] {
+            malformed = malformed + 1u64;
+            continue;
+        }
+
+        let ts = parse_uint(&raw, fs[0u32], fe[0u32]);
+        let status = parse_uint(&raw, fs[4u32], fe[4u32]);
+        let lat = parse_uint(&raw, fs[5u32], fe[5u32]);
+        let nbytes = parse_uint(&raw, fs[6u32], fe[6u32]);
+        if ts < 0i64 || status < 100i64 || status > 599i64 || lat < 0i64 || nbytes < 0i64 {
+            malformed = malformed + 1u64;
+            continue;
+        }
+
+        if !bytes_slice_eq_str(&raw, fs[1u32], fe[1u32], "prod") ||
+            bytes_slice_eq_str(&raw, fs[3u32], fe[3u32], "/health") {
+            filtered = filtered + 1u64;
+            continue;
+        }
+
+        matched = matched + 1u64;
+        var found = services.length;
+        var si: U32 = 0u32;
+        while si < services.length {
+            let svc = services[si];
+            if bytes_slice_eq(&raw, svc.name_start, svc.name_end, &raw, fs[2u32], fe[2u32]) {
+                found = si;
+                break;
+            }
+            si = si + 1u32;
+        }
+
+        if found == services.length {
+            services.push(Service::{
+                name_start: fs[2u32]
+                name_end: fe[2u32]
+                count: 0u64
+                errors: 0u64
+                bytes: 0u64
+                sum_lat: 0u64
+                min_ms: 0u64
+                avg_ms: 0u64
+                p95_ms: 0u64
+                max_ms: 0u64
+            });
+        }
+
+        var svc = services[found];
+        let lat_u = reinterpret::<U64>(lat);
+        svc.count = svc.count + 1u64;
+        if status >= 500i64 { svc.errors = svc.errors + 1u64; }
+        svc.bytes = svc.bytes + reinterpret::<U64>(nbytes);
+        svc.sum_lat = svc.sum_lat + lat_u;
+        services[found] = svc;
+        lat_svc.push(found);
+        lat_val.push(lat_u);
+    }
+
+    let nsvcs = services.length;
+    var si: U32 = 0u32;
+    while si < nsvcs {
+        let lats: Array<U64> = [];
+        var k: U32 = 0u32;
+        while k < lat_svc.length {
+            if lat_svc[k] == si { lats.push(lat_val[k]); }
+            k = k + 1u32;
+        }
+        let _ = fast_sort_u64(&lats);
+        var svc = services[si];
+        let cnt = svc.count;
+        var idx = (95u64 * cnt + 99u64) / 100u64;
+        if idx > 0u64 { idx = idx - 1u64; }
+        if idx >= cnt { idx = cnt - 1u64; }
+        svc.min_ms = lats[0u32];
+        svc.avg_ms = svc.sum_lat / cnt;
+        svc.p95_ms = lats[u32_low(idx)];
+        svc.max_ms = lats[lats.length - 1u32];
+        services[si] = svc;
+        si = si + 1u32;
+    }
+
+    var i: U32 = 1u32;
+    while i < nsvcs {
+        let key = services[i];
+        var j = i;
+        while j > 0u32 && service_before(&raw, key, services[j - 1u32]) {
+            services[j] = services[j - 1u32];
+            j = j - 1u32;
+        }
+        services[j] = key;
+        i = i + 1u32;
+    }
+
+    let w = Writer::stdout();
+    write_kv(&w, "RESULT={\"matched\":", matched);
+    write_kv(&w, ",\"filtered\":", filtered);
+    write_kv(&w, ",\"malformed\":", malformed);
+    let _ = w.write_str(",\"services\":[");
+
+    si = 0u32;
+    while si < nsvcs {
+        let svc = services[si];
+        if si > 0u32 { let _ = w.write_byte(b','); }
+        let _ = w.write_str("{\"service\":\"");
+        let _ = w.write_slice(&raw, svc.name_start, svc.name_end - svc.name_start);
+        write_kv(&w, "\",\"count\":", svc.count);
+        write_kv(&w, ",\"errors\":", svc.errors);
+        write_kv(&w, ",\"bytes\":", svc.bytes);
+        write_kv(&w, ",\"min_ms\":", svc.min_ms);
+        write_kv(&w, ",\"avg_ms\":", svc.avg_ms);
+        write_kv(&w, ",\"p95_ms\":", svc.p95_ms);
+        write_kv(&w, ",\"max_ms\":", svc.max_ms);
+        let _ = w.write_byte(b'}');
+        si = si + 1u32;
+    }
+    let _ = w.write_str("]}\n");
+    let _ = w.flush();
+    0i32
+}

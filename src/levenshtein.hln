@@ -10,7 +10,7 @@ import "std/str" as str
 import "std/time" as time
 import "std/map" as map
 
-const num_langs: Usize = 20
+const num_langs: Usize = 32
 const metric_token: I32 = 0
 const metric_norm_char: I32 = 1
 const metric_raw_char: I32 = 2
@@ -46,6 +46,18 @@ def get_languages() -> Array[LangInfo]
   out.push(LangInfo.new("php", "PHP", "PHP (php)", "php", "Dynamic Scripting", 0x777BB4))
   out.push(LangInfo.new("fire", "Fire", "Fire (fire)", "fire", "Verified Functional AOT", 0xF97316))
   out.push(LangInfo.new("koru", "Koru", "Koru (koruc)", "kz", "Event Continuation AOT", 0x14B8A6))
+  out.push(LangInfo.new("nim", "Nim", "Nim (nim)", "nim", "Systems AOT", 0xEAB308))
+  out.push(LangInfo.new("lua", "Lua", "Lua (lua)", "lua", "Dynamic Scripting", 0x2C5AA0))
+  out.push(LangInfo.new("ts", "TypeScript", "TypeScript (node)", "ts", "Managed JIT", 0x3178C6))
+  out.push(LangInfo.new("fs", "F#", "F# (.NET)", "fs", "Managed Functional", 0x30B9DB))
+  out.push(LangInfo.new("hs", "Haskell", "Haskell (ghc)", "hs", "Functional AOT", 0x8F6AC8))
+  out.push(LangInfo.new("kt", "Kotlin", "Kotlin (kotlinc)", "kt", "JVM OOP/Functional", 0x7F52FF))
+  out.push(LangInfo.new("swift", "Swift", "Swift (swiftc)", "swift", "Systems/ARC AOT", 0xF05138))
+  out.push(LangInfo.new("dart", "Dart", "Dart (dart)", "dart", "Managed AOT", 0x00B4AB))
+  out.push(LangInfo.new("cr", "Crystal", "Crystal (crystal)", "cr", "Ruby-syntax AOT", 0x776791))
+  out.push(LangInfo.new("ex", "Elixir", "Elixir (elixir)", "ex", "BEAM Functional JIT", 0x8847B9))
+  out.push(LangInfo.new("dew", "Dewdrop", "Dewdrop (dew)", "dew", "Zero-libc SSA AOT", 0x1B8A4B))
+  out.push(LangInfo.new("mach", "Mach", "Mach (mach)", "mach", "Zero-libc Systems AOT", 0xE11D90))
   out
 end
 
@@ -555,15 +567,19 @@ def strip_comments(text: String, lang_id: String) -> String
   out = Array[U8].new()
   n = text.len
   i: Usize = 0
-  hash_comments = (lang_id == "h" or lang_id == "hv" or lang_id == "metl" or lang_id == "rb" or lang_id == "php")
+  hash_comments = (lang_id == "h" or lang_id == "hv" or lang_id == "metl" or lang_id == "rb" or lang_id == "php" or lang_id == "nim" or lang_id == "cr" or lang_id == "ex" or lang_id == "mach")
   semicolon_comments = (lang_id == "aln")
-  dash_comments = (lang_id == "fire")
-  c_line_comments = (!semicolon_comments and !dash_comments and lang_id != "h" and lang_id != "hv" and lang_id != "ocaml" and lang_id != "rb")
-  c_block_comments = (!semicolon_comments and !dash_comments and lang_id != "h" and lang_id != "hv" and lang_id != "zig" and lang_id != "metl" and lang_id != "blood" and lang_id != "ocaml" and lang_id != "rb")
-  nested_block = (lang_id == "rs" or lang_id == "scala")
+  dash_comments = (lang_id == "fire" or lang_id == "lua" or lang_id == "hs")
+  j_comments = (lang_id == "j")
+  c_line_comments = (!semicolon_comments and !dash_comments and !j_comments and lang_id != "h" and lang_id != "hv" and lang_id != "ocaml" and lang_id != "rb" and lang_id != "nim" and lang_id != "cr" and lang_id != "ex" and lang_id != "mach")
+  c_block_comments = (!semicolon_comments and !dash_comments and !j_comments and lang_id != "h" and lang_id != "hv" and lang_id != "zig" and lang_id != "metl" and lang_id != "blood" and lang_id != "ocaml" and lang_id != "rb" and lang_id != "nim" and lang_id != "fs" and lang_id != "cr" and lang_id != "ex" and lang_id != "mach")
+  nested_block = (lang_id == "rs" or lang_id == "scala" or lang_id == "kt" or lang_id == "swift")
   d_nested = (lang_id == "d")
-  ocaml_nested = (lang_id == "ocaml")
-  backtick_raw = (lang_id == "go" or lang_id == "d")
+  ocaml_nested = (lang_id == "ocaml" or lang_id == "fs")
+  nim_nested = (lang_id == "nim")
+  hs_nested = (lang_id == "hs")
+  lua_block = (lang_id == "lua")
+  backtick_raw = (lang_id == "go" or lang_id == "d" or lang_id == "ts")
 
   while i < n
     ch = text[i]
@@ -608,8 +624,8 @@ def strip_comments(text: String, lang_id: String) -> String
       next
     end
 
-    # Double-quoted strings
-    if ch == '"'
+    # Double-quoted strings (not in J where " is the rank conjunction)
+    if ch == '"' and !j_comments
       out.push(ch)
       i += 1
       while i < n
@@ -628,12 +644,30 @@ def strip_comments(text: String, lang_id: String) -> String
 
     # Single-quoted strings / char literals (preserve Rust lifetimes and Lisp quote)
     if ch == '\''
+      if j_comments
+        out.push(ch)
+        i += 1
+        while i < n
+          c = text[i]
+          out.push(c)
+          i += 1
+          if c == '\''
+            if i < n and text[i] == '\''
+              out.push(text[i])
+              i += 1
+            else
+              break
+            end
+          end
+        end
+        next
+      end
       if lang_id == "aln"
         out.push(ch)
         i += 1
         next
       end
-      if lang_id == "rs" or lang_id == "ocaml"
+      if lang_id == "rs" or lang_id == "ocaml" or lang_id == "hs" or lang_id == "fs"
         if i + 2 < n and text[i + 1] != '\\' and text[i + 2] == '\''
           out.push(text[i])
           out.push(text[i + 1])
@@ -676,7 +710,34 @@ def strip_comments(text: String, lang_id: String) -> String
       next
     end
 
-    # H line comment
+    # Nim nested block comment #[ ... ]#
+    if nim_nested and ch == '#' and nxt == '['
+      depth_nim: I32 = 1
+      i += 2
+      while i < n and depth_nim > 0
+        if i + 1 < n and text[i] == '#' and text[i + 1] == '['
+          depth_nim += 1
+          i += 2
+        elsif i + 1 < n and text[i] == ']' and text[i + 1] == '#'
+          depth_nim -= 1
+          i += 2
+        else
+          i += 1
+        end
+      end
+      out.push(' ')
+      next
+    end
+
+    # J line comment NB.
+    if j_comments and ch == 'N' and nxt == 'B' and i + 2 < n and text[i + 2] == '.'
+      while i < n and text[i] != '\n'
+        i += 1
+      end
+      next
+    end
+
+    # H / Nim / Ruby / PHP / Metal / Perl / Crystal / R line comment
     if hash_comments and ch == '#'
       while i < n and text[i] != '\n'
         i += 1
@@ -692,7 +753,40 @@ def strip_comments(text: String, lang_id: String) -> String
       next
     end
 
-    # Fire line comment
+    # Lua block comment --[[ ... ]]
+    if lua_block and ch == '-' and nxt == '-' and i + 3 < n and text[i + 2] == '[' and text[i + 3] == '['
+      i += 4
+      while i < n
+        if i + 1 < n and text[i] == ']' and text[i + 1] == ']'
+          i += 2
+          break
+        end
+        i += 1
+      end
+      out.push(' ')
+      next
+    end
+
+    # Haskell nested block comment {- ... -}
+    if hs_nested and ch == '{' and nxt == '-'
+      depth_hs: I32 = 1
+      i += 2
+      while i < n and depth_hs > 0
+        if i + 1 < n and text[i] == '{' and text[i + 1] == '-'
+          depth_hs += 1
+          i += 2
+        elsif i + 1 < n and text[i] == '-' and text[i + 1] == '}'
+          depth_hs -= 1
+          i += 2
+        else
+          i += 1
+        end
+      end
+      out.push(' ')
+      next
+    end
+
+    # Fire / Lua / Haskell line comment
     if dash_comments and ch == '-' and nxt == '-'
       while i < n and text[i] != '\n'
         i += 1
@@ -906,7 +1000,7 @@ def tokenize_interned(cleaned: String, lang_id: String, interner: TokenInterner)
         i += 1
         next
       end
-      if lang_id == "rs" or lang_id == "ocaml"
+      if lang_id == "rs" or lang_id == "ocaml" or lang_id == "hs" or lang_id == "fs"
         if i + 2 < n and cleaned[i + 1] != '\\' and cleaned[i + 2] == '\''
           toks.push(interner.intern(cleaned.slice(i, i + 3).to_string))
           i += 3
@@ -1023,16 +1117,16 @@ end
 # ---------------------------------------------------------------------------
 
 struct MdsResult
-  x: StaticArray[F64, 20]
-  y: StaticArray[F64, 20]
+  x: StaticArray[F64, 32]
+  y: StaticArray[F64, 32]
   var_exp: F64
   stress: F64
 end
 
-def compute_mds_2d(mat: StaticArray[F64, 400]) -> MdsResult
+def compute_mds_2d(mat: StaticArray[F64, 1024]) -> MdsResult
   n: Usize = num_langs
-  d2 = StaticArray[F64, 400].zero()
-  row_means = StaticArray[F64, 20].zero()
+  d2 = StaticArray[F64, 1024].zero()
+  row_means = StaticArray[F64, 32].zero()
   grand: F64 = 0.0
 
   i: Usize = 0
@@ -1052,8 +1146,8 @@ def compute_mds_2d(mat: StaticArray[F64, 400]) -> MdsResult
   end
   grand = grand / n.to_f64
 
-  a = StaticArray[F64, 400].zero()
-  v = StaticArray[F64, 400].zero()
+  a = StaticArray[F64, 1024].zero()
+  v = StaticArray[F64, 1024].zero()
   i = 0
   while i < n
     j: Usize = 0
@@ -1137,8 +1231,8 @@ def compute_mds_2d(mat: StaticArray[F64, 400]) -> MdsResult
   end
 
   # Find top 2 eigenvalues
-  eig_idx = StaticArray[Usize, 20].zero()
-  eig_val = StaticArray[F64, 20].zero()
+  eig_idx = StaticArray[Usize, 32].zero()
+  eig_val = StaticArray[F64, 32].zero()
   pos_sum: F64 = 0.0
   i = 0
   while i < n
@@ -1186,8 +1280,8 @@ def compute_mds_2d(mat: StaticArray[F64, 400]) -> MdsResult
   i1 = eig_idx[0]
   i2 = eig_idx[1]
 
-  xs = StaticArray[F64, 20].zero()
-  ys = StaticArray[F64, 20].zero()
+  xs = StaticArray[F64, 32].zero()
+  ys = StaticArray[F64, 32].zero()
   i = 0
   while i < n
     xs[i] = v[i * n + i1] * s1
@@ -1242,10 +1336,10 @@ def compute_mds_2d(mat: StaticArray[F64, 400]) -> MdsResult
 end
 
 struct MstResult
-  u: StaticArray[I32, 19]
-  v: StaticArray[I32, 19]
+  u: StaticArray[I32, 31]
+  v: StaticArray[I32, 31]
   count: I32
-  edge_mask: StaticArray[Bool, 400]
+  edge_mask: StaticArray[Bool, 1024]
 end
 
 def uf_find(parent: Ptr[I32], x: I32) -> I32
@@ -1257,11 +1351,11 @@ def uf_find(parent: Ptr[I32], x: I32) -> I32
   cur
 end
 
-def compute_mst(mat: StaticArray[F64, 400]) -> MstResult
+def compute_mst(mat: StaticArray[F64, 1024]) -> MstResult
   n: I32 = num_langs.to_i32
-  eu = StaticArray[I32, 190].zero()
-  ev = StaticArray[I32, 190].zero()
-  ew = StaticArray[F64, 190].zero()
+  eu = StaticArray[I32, 496].zero()
+  ev = StaticArray[I32, 496].zero()
+  ew = StaticArray[F64, 496].zero()
   ec: Usize = 0
 
   i: I32 = 0
@@ -1302,16 +1396,16 @@ def compute_mst(mat: StaticArray[F64, 400]) -> MstResult
     a += 1
   end
 
-  parent = StaticArray[I32, 20].zero()
+  parent = StaticArray[I32, 32].zero()
   k: I32 = 0
   while k < n
     parent[k.to_usize] = k
     k += 1
   end
 
-  out_u = StaticArray[I32, 19].zero()
-  out_v = StaticArray[I32, 19].zero()
-  mask = StaticArray[Bool, 400].zero()
+  out_u = StaticArray[I32, 31].zero()
+  out_v = StaticArray[I32, 31].zero()
+  mask = StaticArray[Bool, 1024].zero()
   cnt: I32 = 0
 
   idx: Usize = 0
@@ -1334,9 +1428,9 @@ def compute_mst(mat: StaticArray[F64, 400]) -> MstResult
   MstResult.new(out_u, out_v, cnt, mask)
 end
 
-def compute_top2_mask(mat: StaticArray[F64, 400]) -> StaticArray[Bool, 400]
+def compute_top2_mask(mat: StaticArray[F64, 1024]) -> StaticArray[Bool, 1024]
   n: I32 = num_langs.to_i32
-  mask = StaticArray[Bool, 400].zero()
+  mask = StaticArray[Bool, 1024].zero()
   i: I32 = 0
   while i < n
     b1: I32 = -1
@@ -1380,28 +1474,28 @@ class BenchEntry
   id: String
   desc: String
   is_mt: Bool
-  loc: StaticArray[I32, 20]
-  sloc: StaticArray[I32, 20]
-  chars: StaticArray[I32, 20]
-  tokens: StaticArray[I32, 20]
-  tok_norm: StaticArray[F64, 400]
-  tok_edits: StaticArray[I32, 400]
-  nchar_norm: StaticArray[F64, 400]
-  nchar_edits: StaticArray[I32, 400]
-  rchar_norm: StaticArray[F64, 400]
-  rchar_edits: StaticArray[I32, 400]
+  loc: StaticArray[I32, 32]
+  sloc: StaticArray[I32, 32]
+  chars: StaticArray[I32, 32]
+  tokens: StaticArray[I32, 32]
+  tok_norm: StaticArray[F64, 1024]
+  tok_edits: StaticArray[I32, 1024]
+  nchar_norm: StaticArray[F64, 1024]
+  nchar_edits: StaticArray[I32, 1024]
+  rchar_norm: StaticArray[F64, 1024]
+  rchar_edits: StaticArray[I32, 1024]
 
   def initialize(@id: String, @desc: String, @is_mt: Bool)
-    @loc = StaticArray[I32, 20].zero()
-    @sloc = StaticArray[I32, 20].zero()
-    @chars = StaticArray[I32, 20].zero()
-    @tokens = StaticArray[I32, 20].zero()
-    @tok_norm = StaticArray[F64, 400].zero()
-    @tok_edits = StaticArray[I32, 400].zero()
-    @nchar_norm = StaticArray[F64, 400].zero()
-    @nchar_edits = StaticArray[I32, 400].zero()
-    @rchar_norm = StaticArray[F64, 400].zero()
-    @rchar_edits = StaticArray[I32, 400].zero()
+    @loc = StaticArray[I32, 32].zero()
+    @sloc = StaticArray[I32, 32].zero()
+    @chars = StaticArray[I32, 32].zero()
+    @tokens = StaticArray[I32, 32].zero()
+    @tok_norm = StaticArray[F64, 1024].zero()
+    @tok_edits = StaticArray[I32, 1024].zero()
+    @nchar_norm = StaticArray[F64, 1024].zero()
+    @nchar_edits = StaticArray[I32, 1024].zero()
+    @rchar_norm = StaticArray[F64, 1024].zero()
+    @rchar_edits = StaticArray[I32, 1024].zero()
   end
 
   def norm_at(metric: I32, i: Usize, j: Usize) -> F64
@@ -1429,14 +1523,14 @@ class ScopeView
   label: String
   is_single: Bool
   bench_count: I32
-  mat: StaticArray[F64, 400]
-  edits: StaticArray[F64, 400]
+  mat: StaticArray[F64, 1024]
+  edits: StaticArray[F64, 1024]
   mds: MdsResult
   mst: MstResult
-  top2: StaticArray[Bool, 400]
-  lang_loc: StaticArray[I32, 20]
-  lang_tokens: StaticArray[I32, 20]
-  lang_chars: StaticArray[I32, 20]
+  top2: StaticArray[Bool, 1024]
+  lang_loc: StaticArray[I32, 32]
+  lang_tokens: StaticArray[I32, 32]
+  lang_chars: StaticArray[I32, 32]
   min_dist: F64
   max_dist: F64
   mean_dist: F64
@@ -1449,14 +1543,14 @@ class ScopeView
       @label: String,
       @is_single: Bool,
       @bench_count: I32,
-      @mat: StaticArray[F64, 400],
-      @edits: StaticArray[F64, 400],
+      @mat: StaticArray[F64, 1024],
+      @edits: StaticArray[F64, 1024],
       @mds: MdsResult,
       @mst: MstResult,
-      @top2: StaticArray[Bool, 400],
-      @lang_loc: StaticArray[I32, 20],
-      @lang_tokens: StaticArray[I32, 20],
-      @lang_chars: StaticArray[I32, 20]
+      @top2: StaticArray[Bool, 1024],
+      @lang_loc: StaticArray[I32, 32],
+      @lang_tokens: StaticArray[I32, 32],
+      @lang_chars: StaticArray[I32, 32]
     )
     @min_dist = 1000000000.0
     @max_dist = -1.0
@@ -1543,11 +1637,11 @@ class LevDataset
   end
 
   def build_scope_view(scope_idx: I32, metric: I32) -> ScopeView
-    mat = StaticArray[F64, 400].zero()
-    edits = StaticArray[F64, 400].zero()
-    locs = StaticArray[I32, 20].zero()
-    toks = StaticArray[I32, 20].zero()
-    chs = StaticArray[I32, 20].zero()
+    mat = StaticArray[F64, 1024].zero()
+    edits = StaticArray[F64, 1024].zero()
+    locs = StaticArray[I32, 32].zero()
+    toks = StaticArray[I32, 32].zero()
+    chs = StaticArray[I32, 32].zero()
 
     if scope_idx >= 3 and (scope_idx - 3).to_usize < @benchmarks.len
       b = @benchmarks[(scope_idx - 3).to_usize]

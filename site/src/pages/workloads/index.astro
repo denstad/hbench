@@ -66,7 +66,7 @@ const matrix = matrix_ms as Record<string, Record<string, number>>;
 
       <div tabindex="0" role="region" aria-labelledby="matrix-caption" class="table-wrapper matrix-wrapper">
         <table id="matrix-table" class="data-table matrix-table">
-          <caption id="matrix-caption" class="visually-hidden">Complete 20 workloads by 20 languages combined median timing matrix</caption>
+          <caption id="matrix-caption" class="visually-hidden">Complete {workloads.length} workloads by {languages.length} languages combined median timing matrix</caption>
           <thead>
             <tr>
               <th scope="col">Workload</th>
@@ -128,9 +128,9 @@ const matrix = matrix_ms as Record<string, Record<string, number>>;
       const nW = data.workloads.length;
       const cIdx = data.languages.findIndex((l) => l.id === "c");
       ex.lb_init(nL, nW);
-      const mat = new Float64Array(mem.buffer, ex.lb_matrix_ptr(), 1024);
+      const mat = new Float64Array(mem.buffer, ex.lb_matrix_ptr(), 2048);
       data.workloads.forEach((w, wi) => {
-        data.languages.forEach((l, li) => { mat[wi * 32 + li] = data.matrix_ms[w.id][l.id]; });
+        data.languages.forEach((l, li) => { mat[wi * 64 + li] = data.matrix_ms[w.id][l.id]; });
       });
 
       function setMode(mode) {

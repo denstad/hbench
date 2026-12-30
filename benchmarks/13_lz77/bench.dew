@@ -1,0 +1,219 @@
+extern "rt" {
+    fn os_reserve(count: U64, code: Bool) -> USize = "dd_os_reserve"
+    fn os_commit(base: USize, count: U64) -> Bool = "dd_os_commit"
+    fn os_release(base: USize, count: U64) -> Bool = "dd_os_release"
+}
+
+const CORPUS_LEN: USize = 16777216usize
+const HASH_SIZE: USize = 65536usize
+const MAX_DIST: USize = 32767usize
+const MAX_MATCH: USize = 131usize
+
+fn alloc_zeroed(bytes: USize) -> USize {
+    let n = u64_from_usize(bytes);
+    let p = os_reserve(n, false);
+    if p != 0usize {
+        let _ = os_commit(p, n);
+    }
+    p
+}
+
+fn load_u32_le(p: USize) -> U32 {
+    let b0 = u32_from_u8(unsafe { raw_read::<U8>(p) });
+    let b1 = u32_from_u8(unsafe { raw_read::<U8>(p + 1usize) });
+    let b2 = u32_from_u8(unsafe { raw_read::<U8>(p + 2usize) });
+    let b3 = u32_from_u8(unsafe { raw_read::<U8>(p + 3usize) });
+    b0 | (b1 << 8u32) | (b2 << 16u32) | (b3 << 24u32)
+}
+
+fn hash4(v: U32) -> USize {
+    usize_from_u32((v * 2654435761u32) >> 16u32)
+}
+
+fn lz77_compress(src: USize, n: USize, dst: USize) -> USize {
+    let ht_bytes = HASH_SIZE * 4usize;
+    let ht = alloc_zeroed(ht_bytes);
+    var i: USize = 0usize;
+    while i < HASH_SIZE {
+        unsafe { raw_write::<U32>(ht + i * 4usize, 0xFFFFFFFFu32); }
+        i = i + 1usize;
+    }
+
+    var ip: USize = 0usize;
+    var op: USize = 0usize;
+    var lit_start: USize = 0usize;
+
+    while ip + 4usize <= n {
+        let h = hash4(load_u32_le(src + ip));
+        let cand_u = unsafe { raw_read::<U32>(ht + h * 4usize) };
+        unsafe { raw_write::<U32>(ht + h * 4usize, u32_from_usize_trunc(ip)); }
+
+        var best_len: USize = 0usize;
+        var best_dist: USize = 0usize;
+        if cand_u != 0xFFFFFFFFu32 {
+            let cand = usize_from_u32(cand_u);
+            if ip > cand && (ip - cand) <= MAX_DIST {
+                let dist = ip - cand;
+                var max_l = n - ip;
+                if max_l > MAX_MATCH { max_l = MAX_MATCH; }
+                var mlen: USize = 0usize;
+                while mlen < max_l {
+                    if unsafe { raw_read::<U8>(src + cand + mlen) } != unsafe { raw_read::<U8>(src + ip + mlen) } {
+                        break;
+                    }
+                    mlen = mlen + 1usize;
+                }
+                if mlen >= 4usize {
+                    best_len = mlen;
+                    best_dist = dist;
+                }
+            }
+        }
+
+        if best_len >= 4usize {
+            while lit_start < ip {
+                var chunk = ip - lit_start;
+                if chunk > 128usize { chunk = 128usize; }
+                unsafe {
+                    raw_write::<U8>(dst + op, u8_from_u32_trunc(u32_from_usize_trunc(chunk - 1usize)));
+                    raw_mem_copy(dst + op + 1usize, src + lit_start, chunk);
+                }
+                op = op + 1usize + chunk;
+                lit_start = lit_start + chunk;
+            }
+            unsafe {
+                raw_write::<U8>(dst + op, u8_from_u32_trunc(u32_from_usize_trunc(128usize + (best_len - 4usize))));
+                raw_write::<U8>(dst + op + 1usize, u8_from_u32_trunc(u32_from_usize_trunc(best_dist & 255usize)));
+                raw_write::<U8>(dst + op + 2usize, u8_from_u32_trunc(u32_from_usize_trunc((best_dist >> 8usize) & 255usize)));
+            }
+            op = op + 3usize;
+
+            let next_ip = ip + best_len;
+            var cur = ip + 1usize;
+            while cur < next_ip && cur + 4usize <= n {
+                let ch = hash4(load_u32_le(src + cur));
+                unsafe { raw_write::<U32>(ht + ch * 4usize, u32_from_usize_trunc(cur)); }
+                cur = cur + 1usize;
+            }
+            ip = next_ip;
+            lit_start = ip;
+        } else {
+            ip = ip + 1usize;
+        }
+    }
+
+    while lit_start < n {
+        var chunk = n - lit_start;
+        if chunk > 128usize { chunk = 128usize; }
+        unsafe {
+            raw_write::<U8>(dst + op, u8_from_u32_trunc(u32_from_usize_trunc(chunk - 1usize)));
+            raw_mem_copy(dst + op + 1usize, src + lit_start, chunk);
+        }
+        op = op + 1usize + chunk;
+        lit_start = lit_start + chunk;
+    }
+
+    let _ = os_release(ht, u64_from_usize(ht_bytes));
+    op
+}
+
+fn lz77_decompress(src: USize, comp_len: USize, dst: USize) -> USize {
+    var ip: USize = 0usize;
+    var op: USize = 0usize;
+    while ip < comp_len {
+        let tag = u32_from_u8(unsafe { raw_read::<U8>(src + ip) });
+        ip = ip + 1usize;
+        if tag < 128u32 {
+            let len = usize_from_u32(tag + 1u32);
+            unsafe { raw_mem_copy(dst + op, src + ip, len); }
+            ip = ip + len;
+            op = op + len;
+        } else {
+            let len = usize_from_u32((tag - 128u32) + 4u32);
+            let d0 = u32_from_u8(unsafe { raw_read::<U8>(src + ip) });
+            let d1 = u32_from_u8(unsafe { raw_read::<U8>(src + ip + 1usize) });
+            let dist = usize_from_u32(d0 | (d1 << 8u32));
+            ip = ip + 2usize;
+            let match_pos = op - dist;
+            var k: USize = 0usize;
+            while k < len {
+                unsafe { raw_write::<U8>(dst + op + k, raw_read::<U8>(dst + match_pos + k)); }
+                k = k + 1usize;
+            }
+            op = op + len;
+        }
+    }
+    op
+}
+
+pub fn main() -> I32 {
+    let comp_cap = CORPUS_LEN + (CORPUS_LEN >> 5usize) + 64usize;
+    let src = alloc_zeroed(CORPUS_LEN);
+    let comp = alloc_zeroed(comp_cap);
+    let dec = alloc_zeroed(CORPUS_LEN);
+    if src == 0usize || comp == 0usize || dec == 0usize { return 1i32; }
+
+    let phrase = "GET /api/v2/telemetry/frame?engine=bitters&shader=spirv16&pass=deferred HTTP/1.1\n";
+    let plen = usize_from_u32(phrase.len);
+    var rng: U64 = 0x123456789ABCDEF0u64;
+    var pos: USize = 0usize;
+    while pos < CORPUS_LEN {
+        rng = rng + 0x9E3779B97F4A7C15u64;
+        var z = rng;
+        z = (z ^ (z >> 30u64)) * 0xBF58476D1CE4E5B9u64;
+        z = (z ^ (z >> 27u64)) * 0x94D049BB133111EBu64;
+        z = z ^ (z >> 31u64);
+        if (z & 3u64) != 0u64 {
+            var take = CORPUS_LEN - pos;
+            if take > plen { take = plen; }
+            var k: USize = 0usize;
+            while k < take {
+                unsafe { raw_write::<U8>(src + pos + k, phrase[u32_from_usize_trunc(k)]); }
+                k = k + 1usize;
+            }
+            if take > 12usize {
+                let digit = u8_from_u32_trunc(48u32 + u32_low((z >> 4u64) & 7u64));
+                unsafe { raw_write::<U8>(src + pos + 11usize, digit); }
+            }
+            pos = pos + take;
+        } else {
+            var run = 8usize + usize_from_u32(u32_low((z >> 8u64) & 15u64));
+            if run > CORPUS_LEN - pos { run = CORPUS_LEN - pos; }
+            var k: USize = 0usize;
+            while k < run {
+                let shift = u64_from_usize((k & 7usize) * 8usize);
+                let byte_v = u8_from_u32_trunc(u32_low(((z >> shift) ^ u64_from_usize(pos + k)) & 255u64));
+                unsafe { raw_write::<U8>(src + pos + k, byte_v); }
+                k = k + 1usize;
+            }
+            pos = pos + run;
+        }
+    }
+
+    let comp_len = lz77_compress(src, CORPUS_LEN, comp);
+    let dec_len = lz77_decompress(comp, comp_len, dec);
+    if dec_len != CORPUS_LEN { return 2i32; }
+
+    var h: U64 = 14695981039346656037u64;
+    var i: USize = 0usize;
+    while i < CORPUS_LEN {
+        let sb = unsafe { raw_read::<U8>(src + i) };
+        let db = unsafe { raw_read::<U8>(dec + i) };
+        if sb != db { return 3i32; }
+        h = (h ^ u64_from_u32(u32_from_u8(db))) * 1099511628211u64;
+        i = i + 1usize;
+    }
+
+    let _ = os_release(src, u64_from_usize(CORPUS_LEN));
+    let _ = os_release(comp, u64_from_usize(comp_cap));
+    let _ = os_release(dec, u64_from_usize(CORPUS_LEN));
+
+    let w = Writer::stdout();
+    let _ = w.write_str("RESULT=");
+    let _ = w.write_dec_u64(u64_from_usize(comp_len));
+    let _ = w.write_byte(b':');
+    let _ = w.write_dec_u64(h);
+    let _ = w.write_byte(b'\n');
+    let _ = w.flush();
+    0i32
+}

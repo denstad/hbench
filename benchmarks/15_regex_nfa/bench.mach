@@ -1,0 +1,225 @@
+use std.print;
+use std.runtime;
+use std.types.bool.bool;
+use std.types.bool.false;
+use std.types.bool.true;
+use std.types.size.usize;
+
+val OP_CHAR:  u8 = 0;
+val OP_RANGE: u8 = 1;
+val OP_ANY:   u8 = 2;
+val OP_SPLIT: u8 = 3;
+val OP_JMP:   u8 = 4;
+val OP_MATCH: u8 = 5;
+
+rec Inst {
+    op:  u8;
+    c1:  u8;
+    c2:  u8;
+    pad: u8;
+    x:   u16;
+    y:   u16;
+}
+
+val NUM_STATES: usize = 29;
+val NUM_LINES:  u32   = 400000;
+val LINE_LEN:   usize = 64;
+
+val PROG: [29]Inst = [29]Inst{
+    Inst{op: OP_SPLIT, x: 3, y: 1},
+    Inst{op: OP_ANY},
+    Inst{op: OP_JMP, x: 0},
+    Inst{op: OP_SPLIT, x: 4, y: 8},
+    Inst{op: OP_CHAR, c1: 'e'},
+    Inst{op: OP_CHAR, c1: 'r'},
+    Inst{op: OP_CHAR, c1: 'r'},
+    Inst{op: OP_JMP, x: 12},
+    Inst{op: OP_CHAR, c1: 'w'},
+    Inst{op: OP_CHAR, c1: 'a'},
+    Inst{op: OP_CHAR, c1: 'r'},
+    Inst{op: OP_CHAR, c1: 'n'},
+    Inst{op: OP_RANGE, c1: '0', c2: '9'},
+    Inst{op: OP_SPLIT, x: 12, y: 14},
+    Inst{op: OP_CHAR, c1: ':'},
+    Inst{op: OP_RANGE, c1: 'a', c2: 'z'},
+    Inst{op: OP_SPLIT, x: 15, y: 17},
+    Inst{op: OP_SPLIT, x: 18, y: 21},
+    Inst{op: OP_CHAR, c1: 'd'},
+    Inst{op: OP_CHAR, c1: 'x'},
+    Inst{op: OP_JMP, x: 23},
+    Inst{op: OP_CHAR, c1: 'v'},
+    Inst{op: OP_CHAR, c1: 'k'},
+    Inst{op: OP_SPLIT, x: 24, y: 26},
+    Inst{op: OP_RANGE, c1: '0', c2: '9'},
+    Inst{op: OP_JMP, x: 27},
+    Inst{op: OP_RANGE, c1: 'a', c2: 'f'},
+    Inst{op: OP_SPLIT, x: 23, y: 28},
+    Inst{op: OP_MATCH},
+};
+
+#[inline("always")]
+fun add_state(list: *u16, len: *u32, visited: *u32, gen: u32, pc: u16) {
+    var stack: [64]u16;
+    var sp:    usize = 0;
+    stack[sp] = pc;
+    sp        = sp + 1;
+    for (sp > 0) {
+        sp = sp - 1;
+        val s: u16 = stack[sp];
+        if (visited[s::usize] == gen) { cnt; }
+        visited[s::usize] = gen;
+        val op: u8 = PROG[s::usize].op;
+        if (op == OP_SPLIT) {
+            stack[sp]     = PROG[s::usize].y;
+            stack[sp + 1] = PROG[s::usize].x;
+            sp            = sp + 2;
+        }
+        or (op == OP_JMP) {
+            stack[sp] = PROG[s::usize].x;
+            sp        = sp + 1;
+        }
+        or {
+            val l: u32 = @len;
+            list[l::usize] = s;
+            @len           = l + 1;
+        }
+    }
+}
+
+fun nfa_match(line: *u8, len: usize, visited: *u32, gen_io: *u32) bool {
+    var cur:     [29]u16;
+    var nxt:     [29]u16;
+    var cur_len: u32 = 0;
+    @gen_io = @gen_io + 1;
+    var gen: u32 = @gen_io;
+    add_state(?cur[0], ?cur_len, visited, gen, 0);
+
+    var i: usize = 0;
+    for (i < len) {
+        val ch:      u8  = line[i];
+        var nxt_len: u32 = 0;
+        @gen_io = @gen_io + 1;
+        gen     = @gen_io;
+        var k: u32 = 0;
+        for (k < cur_len) {
+            val s:  u16 = cur[k::usize];
+            val op: u8  = PROG[s::usize].op;
+            if (op == OP_MATCH) {
+                ret true;
+            }
+            or (op == OP_CHAR) {
+                if (ch == PROG[s::usize].c1) {
+                    add_state(?nxt[0], ?nxt_len, visited, gen, s + 1);
+                }
+            }
+            or (op == OP_RANGE) {
+                if (ch >= PROG[s::usize].c1 && ch <= PROG[s::usize].c2) {
+                    add_state(?nxt[0], ?nxt_len, visited, gen, s + 1);
+                }
+            }
+            or (op == OP_ANY) {
+                add_state(?nxt[0], ?nxt_len, visited, gen, s + 1);
+            }
+            k = k + 1;
+        }
+        cur_len = nxt_len;
+        k       = 0;
+        for (k < cur_len) {
+            cur[k::usize] = nxt[k::usize];
+            k             = k + 1;
+        }
+        if (cur_len == 0) { ret false; }
+        i = i + 1;
+    }
+
+    var k: u32 = 0;
+    for (k < cur_len) {
+        if (PROG[cur[k::usize]::usize].op == OP_MATCH) { ret true; }
+        k = k + 1;
+    }
+    ret false;
+}
+
+#[inline("always")]
+fun splitmix64(st: *u64) u64 {
+    val s: u64 = @st + 0x9E3779B97F4A7C15;
+    @st = s;
+    var z: u64 = s;
+    z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9;
+    z = (z ^ (z >> 27)) * 0x94D049BB133111EB;
+    ret z ^ (z >> 31);
+}
+
+val HEX: [16]u8 = "0123456789abcdef";
+
+#[symbol("main")]
+fun main(argc: i64, argv: **u8) i64 {
+    var line:     [64]u8;
+    var visited:  [29]u32;
+    var gen:      u32 = 0;
+    var rng:      u64 = 0xCAFEBABE12345678;
+    var matches:  u64 = 0;
+    var checksum: u64 = 14695981039346656037;
+
+    var idx: u32 = 0;
+    for (idx < NUM_LINES) {
+        val r0: u64 = splitmix64(?rng);
+        val r1: u64 = splitmix64(?rng);
+        var i:  usize = 0;
+        for (i < LINE_LEN) {
+            line[i] = ('a'::u64 + ((r0 + i::u64 * 7 + idx::u64) % 26))::u8;
+            i       = i + 1;
+        }
+
+        var pos:  usize = (r0 & 31)::usize;
+        val kind: u32   = ((r0 >> 8) & 7)::u32;
+        if (kind < 5) {
+            if ((kind & 1) == 0) {
+                line[pos]     = 'e';
+                line[pos + 1] = 'r';
+                line[pos + 2] = 'r';
+                pos           = pos + 3;
+            }
+            or {
+                line[pos]     = 'w';
+                line[pos + 1] = 'a';
+                line[pos + 2] = 'r';
+                line[pos + 3] = 'n';
+                pos           = pos + 4;
+            }
+            line[pos]     = ('0'::u64 + (r1 % 10))::u8;
+            line[pos + 1] = ('0'::u64 + ((r1 >> 4) % 10))::u8;
+            pos           = pos + 2;
+            if (kind == 4) { line[pos] = '_'; }
+            or             { line[pos] = ':'; }
+            line[pos + 1] = 's';
+            line[pos + 2] = 'h';
+            line[pos + 3] = 'd';
+            pos           = pos + 4;
+            if ((r1 & 3) == 0) {
+                line[pos]     = 'd';
+                line[pos + 1] = 'x';
+            }
+            or ((r1 & 3) == 1) {
+                line[pos]     = 'v';
+                line[pos + 1] = 'k';
+            }
+            or {
+                line[pos]     = 'g';
+                line[pos + 1] = 'l';
+            }
+            pos           = pos + 2;
+            line[pos]     = HEX[((r1 >> 8) & 15)::usize];
+            line[pos + 1] = HEX[((r1 >> 12) & 15)::usize];
+        }
+
+        if (nfa_match(?line[0], LINE_LEN, ?visited[0], ?gen)) {
+            matches  = matches + 1;
+            checksum = (checksum ^ idx::u64) * 1099511628211;
+        }
+        idx = idx + 1;
+    }
+
+    print.printlnf("RESULT={}:{}", matches, checksum);
+    ret 0;
+}

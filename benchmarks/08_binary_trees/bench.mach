@@ -1,0 +1,85 @@
+use A: std.allocator;
+use std.allocator.heap;
+use std.print;
+use std.runtime;
+use std.types.error.err;
+use std.types.result.res;
+
+rec Node {
+    left:  *Node;
+    right: *Node;
+}
+
+fun make_tree(a: *A.Allocator, depth: i32) *Node {
+    val mem: res[*Node, A.Error] = A.allocate[Node](a, 1);
+    if (sel mem.err) { ret nil; }
+    val n: *Node = mem.ok;
+    if (depth > 0) {
+        n.left  = make_tree(a, depth - 1);
+        n.right = make_tree(a, depth - 1);
+    }
+    or {
+        n.left  = nil;
+        n.right = nil;
+    }
+    ret n;
+}
+
+fun check_tree(n: *Node) i64 {
+    if (n.left == nil) { ret 1; }
+    ret 1 + check_tree(n.left) + check_tree(n.right);
+}
+
+fun free_tree(a: *A.Allocator, n: *Node) {
+    if (n == nil) { ret; }
+    if (n.left != nil) {
+        free_tree(a, n.left);
+        free_tree(a, n.right);
+    }
+    A.deallocate[Node](a, n, 1);
+}
+
+#[symbol("main")]
+fun main(argc: i64, argv: **u8) i64 {
+    var src: heap.Source;
+    var h:   heap.Heap;
+    var a:   A.Allocator;
+    heap.native_source(?src);
+    val err_init: err[A.Error] = heap.init(?h, ?src, 0);
+    if (sel err_init.err) { ret 1; }
+    fin { heap.dnit(?h); }
+    val err_alloc: err[A.Error] = heap.allocator_owned(?a, ?h);
+    if (sel err_alloc.err) { ret 1; }
+
+    val min_depth:     i32 = 4;
+    val max_depth:     i32 = 16;
+    val stretch_depth: i32 = max_depth + 1;
+
+    val stretch:       *Node = make_tree(?a, stretch_depth);
+    val stretch_check: i64   = check_tree(stretch);
+    free_tree(?a, stretch);
+
+    val long_lived: *Node = make_tree(?a, max_depth);
+
+    var total_check: i64 = 0;
+    var depth:       i32 = min_depth;
+    for (depth <= max_depth) {
+        val iterations: i32 = 1i32 << (max_depth - depth + min_depth)::u32;
+        var check:      i64 = 0;
+        var i:          i32 = 0;
+        for (i < iterations) {
+            val t: *Node = make_tree(?a, depth);
+            check = check + check_tree(t);
+            free_tree(?a, t);
+            i = i + 1;
+        }
+        total_check = total_check + check;
+        depth       = depth + 2;
+    }
+
+    val long_check: i64 = check_tree(long_lived);
+    free_tree(?a, long_lived);
+
+    print.printlnf("RESULT={}:{}:{}", stretch_check, total_check, long_check);
+    ret 0;
+}

@@ -31,6 +31,8 @@ import chart as bench_chart  # noqa: E402
 DEFAULT_LANGS = [
     "c", "cpp", "zig", "rs", "d", "v", "go", "cs", "scala",
     "h", "hv", "aln", "metl", "swt", "blood", "ocaml", "rb", "php", "fire", "koru",
+    "nim", "lua", "ts", "fs", "hs", "kt", "swift", "dart", "cr", "ex",
+    "dew", "mach",
 ]
 
 RSS_PROBE_C = r"""#define _GNU_SOURCE
@@ -68,7 +70,7 @@ def ensure_rss_probe(cc: str) -> Path:
     return exe
 
 
-def run_measure_rss_kib(probe: Path, cmd: list[str], env: dict[str, str], timeout_s: int = 180) -> tuple[int, str, str, int]:
+def run_measure_rss_kib(probe: Path, cmd: list[str], env: dict[str, str], timeout_s: int = 1200) -> tuple[int, str, str, int]:
     """Run cmd through the native vfork/wait4 probe and return (rc, stdout, stderr, max_rss_kib)."""
     proc = subprocess.run(
         [str(probe), *cmd],
@@ -150,16 +152,18 @@ def main() -> int:
 
             need_build = not args.no_rebuild
             if args.no_rebuild:
-                if lid in ("rb", "php"):
+                if lid in ("rb", "php", "lua", "ts"):
                     need_build = False
-                elif lid == "cs":
+                elif lid in ("cs", "fs"):
                     need_build = not out_bin.with_suffix(".dll").is_file()
-                elif lid == "scala":
+                elif lid in ("scala", "kt"):
                     need_build = not out_bin.with_suffix(".jar").is_file()
+                elif lid == "ex":
+                    need_build = not (out_bin.parent / f"{out_bin.name}_beam" / "Elixir.Bench.beam").is_file()
                 else:
                     need_build = not out_bin.is_file()
 
-            if need_build:
+            if need_build and spec["compile"] is not None:
                 comp_cmd = spec["compile"](src, out_bin)
                 comp = subprocess.run(comp_cmd, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=180)
                 if comp.returncode != 0:

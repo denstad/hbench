@@ -24,6 +24,21 @@
       "c_sloc": 128,
       "entries": [
         {
+          "id": "fs",
+          "name": "F#",
+          "parity": true,
+          "file": "conciseness/01_log_report/prog.fs",
+          "raw_lines": 71,
+          "sloc": 64,
+          "non_ws_bytes": 1821,
+          "tokens": 585,
+          "tokens_per_sloc": 9.14,
+          "max_line_len": 130,
+          "anti_golf_warnings": [],
+          "rank": 1,
+          "sloc_vs_c": 0.5
+        },
+        {
           "id": "rb",
           "name": "Ruby",
           "parity": true,
@@ -35,8 +50,68 @@
           "tokens_per_sloc": 6.68,
           "max_line_len": 75,
           "anti_golf_warnings": [],
-          "rank": 1,
+          "rank": 2,
           "sloc_vs_c": 0.508
+        },
+        {
+          "id": "hs",
+          "name": "Haskell",
+          "parity": true,
+          "file": "conciseness/01_log_report/prog.hs",
+          "raw_lines": 79,
+          "sloc": 69,
+          "non_ws_bytes": 2148,
+          "tokens": 735,
+          "tokens_per_sloc": 10.65,
+          "max_line_len": 115,
+          "anti_golf_warnings": [],
+          "rank": 3,
+          "sloc_vs_c": 0.539
+        },
+        {
+          "id": "cr",
+          "name": "Crystal",
+          "parity": true,
+          "file": "conciseness/01_log_report/prog.cr",
+          "raw_lines": 82,
+          "sloc": 70,
+          "non_ws_bytes": 1343,
+          "tokens": 457,
+          "tokens_per_sloc": 6.53,
+          "max_line_len": 78,
+          "anti_golf_warnings": [],
+          "rank": 4,
+          "sloc_vs_c": 0.547
+        },
+        {
+          "id": "kt",
+          "name": "Kotlin",
+          "parity": true,
+          "file": "conciseness/01_log_report/prog.kt",
+          "raw_lines": 81,
+          "sloc": 75,
+          "non_ws_bytes": 1719,
+          "tokens": 587,
+          "tokens_per_sloc": 7.83,
+          "max_line_len": 117,
+          "anti_golf_warnings": [],
+          "rank": 5,
+          "sloc_vs_c": 0.586
+        },
+        {
+          "id": "ex",
+          "name": "Elixir",
+          "parity": true,
+          "file": "conciseness/01_log_report/prog.ex",
+          "raw_lines": 93,
+          "sloc": 77,
+          "non_ws_bytes": 1876,
+          "tokens": 692,
+          "tokens_per_sloc": 8.99,
+          "max_line_len": 108,
+          "anti_golf_warnings": [],
+          "rank": 6,
+          "sloc_vs_c": 0.602
         },
         {
           "id": "php",
@@ -50,7 +125,7 @@
           "tokens_per_sloc": 7.51,
           "max_line_len": 82,
           "anti_golf_warnings": [],
-          "rank": 2,
+          "rank": 7,
           "sloc_vs_c": 0.633
         },
         {
@@ -65,8 +140,23 @@
           "tokens_per_sloc": 8.8,
           "max_line_len": 118,
           "anti_golf_warnings": [],
-          "rank": 3,
+          "rank": 8,
           "sloc_vs_c": 0.68
+        },
+        {
+          "id": "nim",
+          "name": "Nim",
+          "parity": true,
+          "file": "conciseness/01_log_report/prog.nim",
+          "raw_lines": 97,
+          "sloc": 88,
+          "non_ws_bytes": 1684,
+          "tokens": 601,
+          "tokens_per_sloc": 6.83,
+          "max_line_len": 80,
+          "anti_golf_warnings": [],
+          "rank": 9,
+          "sloc_vs_c": 0.688
         },
         {
           "id": "d",
@@ -80,8 +170,23 @@
           "tokens_per_sloc": 8.18,
           "max_line_len": 113,
           "anti_golf_warnings": [],
-          "rank": 4,
+          "rank": 10,
           "sloc_vs_c": 0.688
+        },
+        {
+          "id": "swift",
+          "name": "Swift",
+          "parity": true,
+          "file": "conciseness/01_log_report/prog.swift",
+          "raw_lines": 101,
+          "sloc": 92,
+          "non_ws_bytes": 1922,
+          "tokens": 579,
+          "tokens_per_sloc": 6.29,
+          "max_line_len": 116,
+          "anti_golf_warnings": [],
+          "rank": 11,
+          "sloc_vs_c": 0.719
         },
         {
           "id": "scala",
@@ -95,7 +200,7 @@
           "tokens_per_sloc": 7.99,
           "max_line_len": 105,
           "anti_golf_warnings": [],
-          "rank": 5,
+          "rank": 12,
           "sloc_vs_c": 0.719
         },
         {
@@ -110,7 +215,7 @@
           "tokens_per_sloc": 10.07,
           "max_line_len": 110,
           "anti_golf_warnings": [],
-          "rank": 6,
+          "rank": 13,
           "sloc_vs_c": 0.773
         },
         {
@@ -125,8 +230,53 @@
           "tokens_per_sloc": 6.8,
           "max_line_len": 126,
           "anti_golf_warnings": [],
-          "rank": 7,
+          "rank": 14,
           "sloc_vs_c": 0.781
+        },
+        {
+          "id": "dart",
+          "name": "Dart",
+          "parity": true,
+          "file": "conciseness/01_log_report/prog.dart",
+          "raw_lines": 116,
+          "sloc": 104,
+          "non_ws_bytes": 1929,
+          "tokens": 672,
+          "tokens_per_sloc": 6.46,
+          "max_line_len": 79,
+          "anti_golf_warnings": [],
+          "rank": 15,
+          "sloc_vs_c": 0.812
+        },
+        {
+          "id": "lua",
+          "name": "Lua",
+          "parity": true,
+          "file": "conciseness/01_log_report/prog.lua",
+          "raw_lines": 117,
+          "sloc": 109,
+          "non_ws_bytes": 2082,
+          "tokens": 680,
+          "tokens_per_sloc": 6.24,
+          "max_line_len": 105,
+          "anti_golf_warnings": [],
+          "rank": 16,
+          "sloc_vs_c": 0.852
+        },
+        {
+          "id": "ts",
+          "name": "TypeScript",
+          "parity": true,
+          "file": "conciseness/01_log_report/prog.ts",
+          "raw_lines": 125,
+          "sloc": 110,
+          "non_ws_bytes": 1995,
+          "tokens": 739,
+          "tokens_per_sloc": 6.72,
+          "max_line_len": 88,
+          "anti_golf_warnings": [],
+          "rank": 17,
+          "sloc_vs_c": 0.859
         },
         {
           "id": "rs",
@@ -140,7 +290,7 @@
           "tokens_per_sloc": 7.09,
           "max_line_len": 133,
           "anti_golf_warnings": [],
-          "rank": 8,
+          "rank": 18,
           "sloc_vs_c": 0.914
         },
         {
@@ -155,7 +305,7 @@
           "tokens_per_sloc": 9.0,
           "max_line_len": 112,
           "anti_golf_warnings": [],
-          "rank": 9,
+          "rank": 19,
           "sloc_vs_c": 0.922
         },
         {
@@ -170,7 +320,7 @@
           "tokens_per_sloc": 5.86,
           "max_line_len": 75,
           "anti_golf_warnings": [],
-          "rank": 10,
+          "rank": 20,
           "sloc_vs_c": 0.977
         },
         {
@@ -185,7 +335,7 @@
           "tokens_per_sloc": 9.98,
           "max_line_len": 97,
           "anti_golf_warnings": [],
-          "rank": 11,
+          "rank": 21,
           "sloc_vs_c": 1.0
         },
         {
@@ -200,7 +350,7 @@
           "tokens_per_sloc": 9.28,
           "max_line_len": 100,
           "anti_golf_warnings": [],
-          "rank": 12,
+          "rank": 22,
           "sloc_vs_c": 1.016
         },
         {
@@ -215,7 +365,7 @@
           "tokens_per_sloc": 9.37,
           "max_line_len": 100,
           "anti_golf_warnings": [],
-          "rank": 13,
+          "rank": 23,
           "sloc_vs_c": 1.039
         },
         {
@@ -230,7 +380,7 @@
           "tokens_per_sloc": 5.01,
           "max_line_len": 109,
           "anti_golf_warnings": [],
-          "rank": 14,
+          "rank": 24,
           "sloc_vs_c": 1.078
         },
         {
@@ -245,7 +395,7 @@
           "tokens_per_sloc": 13.13,
           "max_line_len": 107,
           "anti_golf_warnings": [],
-          "rank": 15,
+          "rank": 25,
           "sloc_vs_c": 1.141
         },
         {
@@ -260,7 +410,7 @@
           "tokens_per_sloc": 5.07,
           "max_line_len": 107,
           "anti_golf_warnings": [],
-          "rank": 16,
+          "rank": 26,
           "sloc_vs_c": 1.305
         },
         {
@@ -275,8 +425,38 @@
           "tokens_per_sloc": 5.51,
           "max_line_len": 107,
           "anti_golf_warnings": [],
-          "rank": 17,
+          "rank": 27,
           "sloc_vs_c": 1.336
+        },
+        {
+          "id": "mach",
+          "name": "Mach",
+          "parity": true,
+          "file": "conciseness/01_log_report/prog.mach",
+          "raw_lines": 193,
+          "sloc": 177,
+          "non_ws_bytes": 3811,
+          "tokens": 1610,
+          "tokens_per_sloc": 9.1,
+          "max_line_len": 133,
+          "anti_golf_warnings": [],
+          "rank": 28,
+          "sloc_vs_c": 1.383
+        },
+        {
+          "id": "dew",
+          "name": "Dewdrop",
+          "parity": true,
+          "file": "conciseness/01_log_report/prog.dew",
+          "raw_lines": 197,
+          "sloc": 178,
+          "non_ws_bytes": 4094,
+          "tokens": 1598,
+          "tokens_per_sloc": 8.98,
+          "max_line_len": 106,
+          "anti_golf_warnings": [],
+          "rank": 29,
+          "sloc_vs_c": 1.391
         },
         {
           "id": "blood",
@@ -290,7 +470,7 @@
           "tokens_per_sloc": 7.54,
           "max_line_len": 107,
           "anti_golf_warnings": [],
-          "rank": 18,
+          "rank": 30,
           "sloc_vs_c": 1.422
         },
         {
@@ -305,7 +485,7 @@
           "tokens_per_sloc": 6.24,
           "max_line_len": 109,
           "anti_golf_warnings": [],
-          "rank": 19,
+          "rank": 31,
           "sloc_vs_c": 1.961
         },
         {
@@ -320,7 +500,7 @@
           "tokens_per_sloc": 7.2,
           "max_line_len": 87,
           "anti_golf_warnings": [],
-          "rank": 20,
+          "rank": 32,
           "sloc_vs_c": 2.562
         }
       ]

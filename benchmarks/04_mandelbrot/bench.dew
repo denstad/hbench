@@ -1,0 +1,81 @@
+extern "rt" {
+    fn os_reserve(count: U64, code: Bool) -> USize = "dd_os_reserve"
+    fn os_commit(base: USize, count: U64) -> Bool = "dd_os_commit"
+    fn os_release(base: USize, count: U64) -> Bool = "dd_os_release"
+}
+
+fn alloc_zeroed(bytes: USize) -> USize {
+    let n = u64_from_usize(bytes);
+    let p = os_reserve(n, false);
+    if p != 0usize {
+        let _ = os_commit(p, n);
+    }
+    p
+}
+
+pub fn main() -> I32 {
+    let width: USize = 2048usize;
+    let height: USize = 2048usize;
+    let max_iter: U32 = 256u32;
+    let row_bytes: USize = width >> 3usize;
+    let total: USize = row_bytes * height;
+    let img = alloc_zeroed(total);
+    if img == 0usize { return 1i32; }
+
+    var inside: U64 = 0u64;
+    let inv_w = 2.0 / 2048.0;
+    let inv_h = 2.0 / 2048.0;
+
+    var y: USize = 0usize;
+    while y < height {
+        let ci = f64_from_u32(u32_from_usize_trunc(y)) * inv_h - 1.0;
+        let row = img + y * row_bytes;
+        var byte_acc: U32 = 0u32;
+        var x: USize = 0usize;
+        while x < width {
+            let cr = f64_from_u32(u32_from_usize_trunc(x)) * inv_w - 1.5;
+            var zr = 0.0;
+            var zi = 0.0;
+            var iter: U32 = 0u32;
+            while iter < max_iter {
+                let zr2 = zr * zr;
+                let zi2 = zi * zi;
+                if zr2 + zi2 > 4.0 { break; }
+                let t = zr * zi;
+                zi = (t + t) + ci;
+                zr = (zr2 - zi2) + cr;
+                iter = iter + 1u32;
+            }
+            byte_acc = (byte_acc << 1u32) & 255u32;
+            if iter == max_iter {
+                byte_acc = byte_acc | 1u32;
+                inside = inside + 1u64;
+            }
+            if (x & 7usize) == 7usize {
+                unsafe { raw_write::<U8>(row + (x >> 3usize), u8_from_u32_trunc(byte_acc)); }
+                byte_acc = 0u32;
+            }
+            x = x + 1usize;
+        }
+        y = y + 1usize;
+    }
+
+    var hash: U64 = 14695981039346656037u64;
+    var i: USize = 0usize;
+    while i < total {
+        let b = unsafe { raw_read::<U8>(img + i) };
+        hash = (hash ^ u64_from_u32(u32_from_u8(b))) * 1099511628211u64;
+        i = i + 1usize;
+    }
+
+    let _ = os_release(img, u64_from_usize(total));
+
+    let w = Writer::stdout();
+    let _ = w.write_str("RESULT=");
+    let _ = w.write_dec_u64(inside);
+    let _ = w.write_byte(b':');
+    let _ = w.write_dec_u64(hash);
+    let _ = w.write_byte(b'\n');
+    let _ = w.flush();
+    0i32
+}

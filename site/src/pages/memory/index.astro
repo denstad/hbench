@@ -149,7 +149,7 @@ const fmtMem = (kib: number) => (kib >= 1024 ? `${(kib / 1024).toFixed(1)} MiB` 
 
       <div tabindex="0" role="region" aria-labelledby="mem-matrix-caption" class="table-wrapper matrix-wrapper">
         <table class="data-table matrix-table">
-          <caption id="mem-matrix-caption" class="visually-hidden">Complete 20 workloads by 20 languages Peak RSS matrix</caption>
+          <caption id="mem-matrix-caption" class="visually-hidden">Complete {memWorkloads.length} workloads by {memLangs.length} languages Peak RSS matrix</caption>
           <thead>
             <tr>
               <th scope="col">Workload</th>

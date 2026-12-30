@@ -107,3 +107,63 @@ with or endorsed by them.
     - Owner: Koru Language authors (`korulang/koru`)
     - Source: https://github.com/korulang/koru/blob/main/visual/avatar.svg
     - Usage: Official Koru language avatar used for nominative identification.
+
+21. Nim (`site/public/logos/nim.svg`)
+    - Owner: Nim contributors (`nim-lang/assets`)
+    - Source: https://github.com/nim-lang/assets/blob/master/Art/logo-crown.svg
+    - License: MIT.
+
+22. Lua (`site/public/logos/lua.svg`)
+    - Owner: Alexandre Nakonechnyj / Lua.org, PUC-Rio
+    - Source: https://upload.wikimedia.org/wikipedia/commons/c/cf/Lua-Logo.svg
+    - Usage: Official Lua logo used for nominative language identification (see lua.org/images/).
+
+23. TypeScript (`site/public/logos/ts.svg`)
+    - Owner: Microsoft Corporation (via Devicon SVG package)
+    - Source: https://github.com/devicons/devicon/blob/master/icons/typescript/typescript-original.svg
+    - License: MIT (Devicon) / TypeScript trademark (nominative identification).
+
+24. F# (`site/public/logos/fs.svg`)
+    - Owner: F# Software Foundation (via Devicon SVG package)
+    - Source: https://github.com/devicons/devicon/blob/master/icons/fsharp/fsharp-original.svg
+    - License: MIT (Devicon).
+
+25. Haskell (`site/public/logos/hs.svg`)
+    - Owner: Haskell.org / Jeff Wheeler
+    - Source: https://upload.wikimedia.org/wikipedia/commons/1/1c/Haskell-Logo.svg
+    - License: BSD / Public Domain (Haskell.org official logo for nominative identification).
+
+26. Kotlin (`site/public/logos/kt.svg`)
+    - Owner: JetBrains s.r.o. / Kotlin Foundation (via Devicon SVG package)
+    - Source: https://github.com/devicons/devicon/blob/master/icons/kotlin/kotlin-original.svg
+    - License: Apache-2.0 / MIT (Devicon).
+
+27. Swift (`site/public/logos/swift.svg`)
+    - Owner: Apple Inc. / Swift.org (via Devicon SVG package)
+    - Source: https://github.com/devicons/devicon/blob/master/icons/swift/swift-original.svg
+    - License: MIT (Devicon) / Swift trademark (nominative identification).
+
+28. Dart (`site/public/logos/dart.svg`)
+    - Owner: Google LLC / Dart project (via Devicon SVG package)
+    - Source: https://github.com/devicons/devicon/blob/master/icons/dart/dart-original.svg
+    - License: BSD-3-Clause / MIT (Devicon).
+
+29. Crystal (`site/public/logos/cr.svg`)
+    - Owner: Manas Technology Solutions / Crystal Lang (via Devicon SVG package)
+    - Source: https://github.com/devicons/devicon/blob/master/icons/crystal/crystal-original.svg
+    - License: Apache-2.0 / MIT (Devicon).
+
+30. Elixir (`site/public/logos/ex.svg`)
+    - Owner: The Elixir Team / Dashbit (via Devicon SVG package)
+    - Source: https://github.com/devicons/devicon/blob/master/icons/elixir/elixir-original.svg
+    - License: Apache-2.0 / MIT (Devicon).
+
+31. Dewdrop (`site/public/logos/dew.svg`)
+    - Owner: Joshua Tenner / Dewdrop contributors (`dewdrop-org/dewdrop`, `dewdrop.sh`)
+    - Source: https://dewdrop.sh/favicon.svg
+    - License: MIT.
+
+32. Mach (`site/public/logos/mach.svg`)
+    - Owner: Briar Systems / Mach contributors (`briar-systems/mach`, `machlang.org`)
+    - Source: https://machlang.org/assets/mach-tile.svg
+    - License: MIT.

@@ -1,0 +1,58 @@
+use A: std.allocator;
+use std.allocator.page;
+use std.print;
+use std.runtime;
+use std.types.error.err;
+use std.types.result.res;
+use std.types.size.usize;
+
+fun run_sieve(a: *A.Allocator, limit: usize, out_count: *u64, out_xor: *u64) i64 {
+    val max_k:  usize = (limit - 1) >> 1;
+    val nbytes: usize = (max_k >> 3) + 1;
+    val mem:    res[*u8, A.Error] = A.zallocate[u8](a, nbytes);
+    if (sel mem.err) { ret 1; }
+    val bits: *u8 = mem.ok;
+    fin { A.deallocate[u8](a, bits, nbytes); }
+
+    var k: usize = 1;
+    for {
+        val p: usize = (k << 1) + 1;
+        if (p * p > limit) { brk; }
+        if (((bits[k >> 3] >> (k & 7)::u8) & 1) == 0) {
+            var j: usize = (p * p - 1) >> 1;
+            for (j <= max_k) {
+                bits[j >> 3] = bits[j >> 3] | (1u8 << (j & 7)::u8);
+                j = j + p;
+            }
+        }
+        k = k + 1;
+    }
+
+    var count: u64 = 1;
+    var xsum:  u64 = 2;
+    k = 1;
+    for (k <= max_k) {
+        if (((bits[k >> 3] >> (k & 7)::u8) & 1) == 0) {
+            count = count + 1;
+            xsum  = xsum ^ (((k << 1) + 1)::u64);
+        }
+        k = k + 1;
+    }
+
+    @out_count = count;
+    @out_xor   = xsum;
+    ret 0;
+}
+
+#[symbol("main")]
+fun main(argc: i64, argv: **u8) i64 {
+    var a:    A.Allocator;
+    val made: err[A.Error] = page.make(?a);
+    if (sel made.err) { ret 1; }
+
+    var count: u64 = 0;
+    var xsum:  u64 = 0;
+    if (run_sieve(?a, 100000000, ?count, ?xsum) != 0) { ret 1; }
+    print.printlnf("RESULT={}:{}", count, xsum);
+    ret 0;
+}

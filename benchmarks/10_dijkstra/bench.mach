@@ -1,0 +1,163 @@
+use A: std.allocator;
+use std.allocator.page;
+use std.print;
+use std.runtime;
+use std.types.error.err;
+use std.types.result.res;
+use std.types.size.usize;
+
+val NUM_NODES: usize = 200000;
+val DEG:       usize = 6;
+val NUM_EDGES: usize = NUM_NODES * DEG;
+val INF_DIST:  u64   = 0x3fffffffffffffff;
+
+fun splitmix64(state: *u64) u64 {
+    val s: u64 = @state + 0x9e3779b97f4a7c15;
+    @state = s;
+    var z: u64 = s;
+    z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9;
+    z = (z ^ (z >> 27)) * 0x94d049bb133111eb;
+    ret z ^ (z >> 31);
+}
+
+rec HeapItem {
+    dist: u64;
+    node: u32;
+}
+
+rec MinHeap {
+    alloc: *A.Allocator;
+    buf:   *HeapItem;
+    len:   usize;
+    cap:   usize;
+}
+
+fun heap_push(mh: *MinHeap, dist: u64, node: u32) {
+    if (mh.len == mh.cap) {
+        var ncap: usize = mh.cap * 2;
+        if (mh.cap == 0) { ncap = 1024; }
+        val grown: res[*HeapItem, A.Error] = A.reallocate[HeapItem](mh.alloc, mh.buf, mh.cap, ncap);
+        if (sel grown.err) { ret; }
+        mh.buf = grown.ok;
+        mh.cap = ncap;
+    }
+    var i: usize = mh.len;
+    mh.len = mh.len + 1;
+    val h: *HeapItem = mh.buf;
+    for (i > 0) {
+        val p: usize = (i - 1) >> 1;
+        if (h[p].dist <= dist) { brk; }
+        h[i] = h[p];
+        i    = p;
+    }
+    h[i].dist = dist;
+    h[i].node = node;
+}
+
+fun heap_pop(mh: *MinHeap) HeapItem {
+    val h:   *HeapItem = mh.buf;
+    val top: HeapItem  = h[0];
+    mh.len = mh.len - 1;
+    val n: usize = mh.len;
+    if (n > 0) {
+        val last: HeapItem = h[n];
+        var i:    usize    = 0;
+        for {
+            val l: usize = (i << 1) + 1;
+            if (l >= n) { brk; }
+            val r: usize = l + 1;
+            var c: usize = l;
+            if (r < n && h[r].dist < h[l].dist) { c = r; }
+            if (last.dist <= h[c].dist) { brk; }
+            h[i] = h[c];
+            i    = c;
+        }
+        h[i] = last;
+    }
+    ret top;
+}
+
+#[symbol("main")]
+fun main(argc: i64, argv: **u8) i64 {
+    var a:    A.Allocator;
+    val made: err[A.Error] = page.make(?a);
+    if (sel made.err) { ret 1; }
+
+    val m_to: res[*u32, A.Error] = A.allocate[u32](?a, NUM_EDGES);
+    if (sel m_to.err) { ret 1; }
+    val to: *u32 = m_to.ok;
+    fin { A.deallocate[u32](?a, to, NUM_EDGES); }
+
+    val m_wt: res[*u32, A.Error] = A.allocate[u32](?a, NUM_EDGES);
+    if (sel m_wt.err) { ret 1; }
+    val wt: *u32 = m_wt.ok;
+    fin { A.deallocate[u32](?a, wt, NUM_EDGES); }
+
+    val m_dist: res[*u64, A.Error] = A.allocate[u64](?a, NUM_NODES);
+    if (sel m_dist.err) { ret 1; }
+    val dist: *u64 = m_dist.ok;
+    fin { A.deallocate[u64](?a, dist, NUM_NODES); }
+
+    var rng: u64 = 0x123456789abcdef0;
+    var u:   u32 = 0;
+    for (u::usize < NUM_NODES) {
+        val base: usize = u::usize * DEG;
+        if (u::usize + 1 < NUM_NODES) { to[base] = u + 1; }
+        or                            { to[base] = 0; }
+        wt[base] = ((splitmix64(?rng) % 997) + 1)::u32;
+        var k: usize = 1;
+        for (k < DEG) {
+            val r1: u64 = splitmix64(?rng);
+            val r2: u64 = splitmix64(?rng);
+            to[base + k] = (r1 % NUM_NODES::u64)::u32;
+            wt[base + k] = ((r2 % 997) + 1)::u32;
+            k = k + 1;
+        }
+        u = u + 1;
+    }
+
+    var mh: MinHeap = MinHeap{alloc: ?a};
+    fin { A.deallocate[HeapItem](?a, mh.buf, mh.cap); }
+
+    var checksum: u64 = 0;
+    var max_dist: u64 = 0;
+
+    var src: u32 = 0;
+    for (src < 3) {
+        var i: usize = 0;
+        for (i < NUM_NODES) {
+            dist[i] = INF_DIST;
+            i       = i + 1;
+        }
+        mh.len    = 0;
+        dist[src] = 0;
+        heap_push(?mh, 0, src);
+
+        for (mh.len > 0) {
+            val cur: HeapItem = heap_pop(?mh);
+            if (cur.dist > dist[cur.node::usize]) { cnt; }
+            val base: usize = cur.node::usize * DEG;
+            var k:    usize = 0;
+            for (k < DEG) {
+                val v:  u32 = to[base + k];
+                val nd: u64 = cur.dist + wt[base + k]::u64;
+                if (nd < dist[v::usize]) {
+                    dist[v::usize] = nd;
+                    heap_push(?mh, nd, v);
+                }
+                k = k + 1;
+            }
+        }
+
+        i = 0;
+        for (i < NUM_NODES) {
+            checksum = checksum + dist[i];
+            if (dist[i] > max_dist) { max_dist = dist[i]; }
+            i = i + 1;
+        }
+        src = src + 1;
+    }
+
+    print.printlnf("RESULT={} {}", checksum, max_dist);
+    ret 0;
+}

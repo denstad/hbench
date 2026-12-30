@@ -1,0 +1,120 @@
+use A: std.allocator;
+use std.allocator.page;
+use std.print;
+use std.runtime;
+use std.sync.thread;
+use std.types.error.err;
+use std.types.result.res;
+use std.types.size.usize;
+
+val MAT_N:   usize = 1024;
+val THREADS: usize = 16;
+
+rec WorkerArgs {
+    r0: usize;
+    r1: usize;
+    a:  *f64;
+    b:  *f64;
+    c:  *f64;
+}
+
+fun worker(arg: *u8) {
+    val w: *WorkerArgs = arg::*WorkerArgs;
+    val n: usize       = MAT_N;
+    var i: usize       = w.r0;
+    for (i < w.r1) {
+        val ci: *f64 = ?w.c[i * n];
+        var j:  usize = 0;
+        for (j < n) {
+            ci[j] = 0.0;
+            j     = j + 1;
+        }
+        val ai: *f64 = ?w.a[i * n];
+        var k:  usize = 0;
+        for (k < n) {
+            val aik: f64  = ai[k];
+            val bk:  *f64 = ?w.b[k * n];
+            j = 0;
+            for (j < n) {
+                ci[j] = ci[j] + aik * bk[j];
+                j     = j + 1;
+            }
+            k = k + 1;
+        }
+        i = i + 1;
+    }
+}
+
+fun scale_i64(v: f64) i64 {
+    var bias: f64 = 0.5;
+    if (v < 0.0) { bias = -0.5; }
+    ret (v * 1000000.0 + bias)::i64;
+}
+
+#[symbol("main")]
+fun main(argc: i64, argv: **u8) i64 {
+    var alloc: A.Allocator;
+    val made:  err[A.Error] = page.make(?alloc);
+    if (sel made.err) { ret 1; }
+
+    val n:  usize              = MAT_N;
+    val nn: usize              = n * n;
+    val ma: res[*f64, A.Error] = A.allocate[f64](?alloc, nn);
+    if (sel ma.err) { ret 1; }
+    val a: *f64 = ma.ok;
+    fin { A.deallocate[f64](?alloc, a, nn); }
+
+    val mb: res[*f64, A.Error] = A.allocate[f64](?alloc, nn);
+    if (sel mb.err) { ret 1; }
+    val b: *f64 = mb.ok;
+    fin { A.deallocate[f64](?alloc, b, nn); }
+
+    val mc: res[*f64, A.Error] = A.allocate[f64](?alloc, nn);
+    if (sel mc.err) { ret 1; }
+    val c: *f64 = mc.ok;
+    fin { A.deallocate[f64](?alloc, c, nn); }
+
+    var i: usize = 0;
+    for (i < n) {
+        var j: usize = 0;
+        for (j < n) {
+            a[i * n + j] = (((i * 131 + j * 17) % 1024)::f64 - 512.0) / 512.0;
+            b[i * n + j] = (((i * 37 + j * 97) % 1024)::f64 - 512.0) / 512.0;
+            j = j + 1;
+        }
+        i = i + 1;
+    }
+
+    var th:       [16]thread.Thread;
+    var args:     [16]WorkerArgs;
+    val rows_per: usize = n / THREADS;
+    var t:        usize = 0;
+    for (t < THREADS) {
+        args[t] = WorkerArgs{r0: t * rows_per, r1: (t + 1) * rows_per, a: a, b: b, c: c};
+        val op: thread.Operation = thread.spawn_with(worker, (?args[t])::*u8, ?th[t]);
+        if (sel op.err) { ret 1; }
+        t = t + 1;
+    }
+    t = 0;
+    for (t < THREADS) {
+        val op: thread.Operation = thread.join(?th[t]);
+        if (sel op.err) { ret 1; }
+        t = t + 1;
+    }
+
+    var trace: f64 = 0.0;
+    i = 0;
+    for (i < n) {
+        trace = trace + c[i * n + i];
+        i     = i + 1;
+    }
+    var sample: f64   = 0.0;
+    var idx:    usize = 0;
+    for (idx < nn) {
+        sample = sample + c[idx];
+        idx    = idx + 7;
+    }
+
+    print.printlnf("RESULT={}:{}", scale_i64(trace), scale_i64(sample));
+    ret 0;
+}

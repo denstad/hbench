@@ -44,11 +44,25 @@ COMMENT_STYLE: dict[str, dict] = {
     "php":   {"line": ["//", "#"], "block": [("/*", "*/")], "nested": False},
     "fire":  {"line": ["--"], "block": [], "nested": False},
     "koru":  {"line": ["//"], "block": [], "nested": False},
+    "nim":   {"line": ["#"],  "block": [("#[", "]#")], "nested": True},
+    "lua":   {"line": ["--"], "block": [("--[[", "]]")], "nested": False},
+    "ts":    {"line": ["//"], "block": [("/*", "*/")], "nested": False},
+    "fs":    {"line": ["//"], "block": [("(*", "*)")], "nested": True},
+    "hs":    {"line": ["--"], "block": [("{-", "-}")], "nested": True},
+    "kt":    {"line": ["//"], "block": [("/*", "*/")], "nested": True},
+    "swift": {"line": ["//"], "block": [("/*", "*/")], "nested": True},
+    "dart":  {"line": ["//"], "block": [("/*", "*/")], "nested": False},
+    "cr":    {"line": ["#"],  "block": [], "nested": False},
+    "ex":    {"line": ["#"],  "block": [], "nested": False},
+    "dew":   {"line": ["//"], "block": [("/*", "*/")], "nested": False},
+    "mach":  {"line": ["#"],  "block": [], "nested": False},
 }
 
 DEFAULT_ORDER = [
     "c", "cpp", "zig", "rs", "d", "v", "go", "cs", "scala",
     "h", "hv", "aln", "metl", "swt", "blood", "ocaml", "rb", "php", "fire", "koru",
+    "nim", "lua", "ts", "fs", "hs", "kt", "swift", "dart", "cr", "ex",
+    "dew", "mach",
 ]
 
 TOKEN_RE = re.compile(
@@ -61,6 +75,13 @@ TOKEN_RE = re.compile(
     r"|[^\s]"
 )
 
+J_TOKEN_RE = re.compile(
+    r"'(?:''|[^'])*'"
+    r"|[A-Za-z][A-Za-z0-9_]*[.:]?"
+    r"|_?[0-9]+(?:\.[0-9]+)?(?:e_?[0-9]+)?"
+    r"|[^\s][.:]?"
+)
+
 
 def strip_comments(source: str, lang: str) -> str:
     """Strip line and block comments while preserving string/char literals and newlines."""
@@ -69,10 +90,12 @@ def strip_comments(source: str, lang: str) -> str:
     block_markers: list[tuple[str, str]] = style["block"]
     nested: bool = style["nested"]
 
-    # Languages where single quote starts a char/string literal (not OCaml/Rust lifetimes/Alien quote)
-    single_quote_strings = lang not in ("ocaml", "rs", "aln")
-    # Languages with backtick raw strings
-    backtick_strings = lang in ("go", "d", "v")
+    # In J, `"` is the rank conjunction, not a string delimiter.
+    double_quote_strings = lang != "j"
+    # Languages where single quote starts a char/string literal (not OCaml/Rust/Haskell/F# type/lifetime or Alien quote)
+    single_quote_strings = lang not in ("ocaml", "rs", "aln", "hs", "fs")
+    # Languages with backtick raw/template strings
+    backtick_strings = lang in ("go", "d", "v", "ts")
 
     out: list[str] = []
     i = 0
@@ -81,7 +104,7 @@ def strip_comments(source: str, lang: str) -> str:
         ch = source[i]
 
         # Double-quoted string literal
-        if ch == '"':
+        if ch == '"' and double_quote_strings:
             out.append(ch)
             i += 1
             while i < n:
@@ -103,7 +126,14 @@ def strip_comments(source: str, lang: str) -> str:
                 c = source[i]
                 out.append(c)
                 i += 1
-                if c == "\\" and i < n:
+                if lang == "j":
+                    if c == "'":
+                        if i < n and source[i] == "'":
+                            out.append(source[i])
+                            i += 1
+                        else:
+                            break
+                elif c == "\\" and i < n:
                     out.append(source[i])
                     i += 1
                 elif c == "'":
@@ -170,7 +200,8 @@ def analyze_source(path: Path, lang: str) -> dict:
     code_lines = [ln for ln in stripped.splitlines() if ln.strip()]
     sloc = len(code_lines)
     non_ws_bytes = sum(len(re.sub(r"\s+", "", ln).encode("utf-8")) for ln in code_lines)
-    tokens = sum(len(TOKEN_RE.findall(ln)) for ln in code_lines)
+    tok_re = J_TOKEN_RE if lang == "j" else TOKEN_RE
+    tokens = sum(len(tok_re.findall(ln)) for ln in code_lines)
     max_line_len = max((len(ln.rstrip("\r\n")) for ln in raw.splitlines()), default=0)
     tokens_per_sloc = round(tokens / sloc, 2) if sloc > 0 else 0.0
 
@@ -245,6 +276,12 @@ def make_conciseness_specs(cc: str) -> dict[str, dict]:
         ),
     }
 
+    # Elixir main module: Prog
+    specs["ex"] = {
+        **specs["ex"],
+        "run": lambda src, out: ["elixir", "-pa", str(out.parent / f"{out.name}_beam"), "-e", "Prog.main()"],
+    }
+
     return specs
 
 
@@ -280,19 +317,20 @@ def run_task(task_dir: Path, langs: list[str], specs: dict[str, dict]) -> dict:
         out_bin = out_dir / f"prog_{lid}"
 
         # Compile / syntax-check
-        comp_cmd = spec["compile"](src, out_bin)
-        comp = subprocess.run(comp_cmd, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=180)
-        if comp.returncode != 0:
-            err_msg = (comp.stderr or comp.stdout).strip().splitlines()[:5]
-            failures.append(f"{lid}: compile failed ({comp.returncode}): {' | '.join(err_msg)}")
-            entries.append({
-                "id": lid,
-                "name": bench_chart.LANG_PRETTY.get(lid, lid),
-                "parity": False,
-                "error": "compile_failed",
-                **metrics,
-            })
-            continue
+        if spec["compile"] is not None:
+            comp_cmd = spec["compile"](src, out_bin)
+            comp = subprocess.run(comp_cmd, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=180)
+            if comp.returncode != 0:
+                err_msg = (comp.stderr or comp.stdout).strip().splitlines()[:5]
+                failures.append(f"{lid}: compile failed ({comp.returncode}): {' | '.join(err_msg)}")
+                entries.append({
+                    "id": lid,
+                    "name": bench_chart.LANG_PRETTY.get(lid, lid),
+                    "parity": False,
+                    "error": "compile_failed",
+                    **metrics,
+                })
+                continue
 
         # Run with input.csv on stdin
         run_cmd = spec["run"](src, out_bin)

@@ -25,7 +25,7 @@ const barPct = (val: number, maxVal: number) => Math.min(100, Math.max(4, (val /
             Every language implements the same practical CSV log analyzer and JSON report generator from <code>stdin</code>, judged by clean, idiomatic lines of code with exact byte-for-byte output parity.
           </p>
         </div>
-        <span class="meta-count mono" id="concise-summary">{entries.length} languages · 20/20 exact parity · lower is more concise</span>
+        <span class="meta-count mono" id="concise-summary">{entries.length} languages · {entries.length}/{entries.length} exact parity · lower is more concise</span>
       </div>
 
       <div class="spec-strip" role="region" aria-label="Conciseness test specification">
@@ -68,7 +68,7 @@ const barPct = (val: number, maxVal: number) => Math.min(100, Math.max(4, (val /
 
       <div tabindex="0" role="region" aria-labelledby="concise-caption" class="table-wrapper">
         <table id="concise-table" class="data-table">
-          <caption id="concise-caption" class="visually-hidden">Equal-program code conciseness leaderboard across 20 languages</caption>
+          <caption id="concise-caption" class="visually-hidden">Equal-program code conciseness leaderboard across {entries.length} languages</caption>
           <thead>
             <tr>
               <th scope="col">#</th>
@@ -209,7 +209,7 @@ const barPct = (val: number, maxVal: number) => Math.min(100, Math.max(4, (val /
         });
 
         if (colLabel) colLabel.textContent = metricLabels[metric];
-        if (summaryEl) summaryEl.textContent = `${visible} of ${rows.length} languages · 20/20 exact parity · sorted by ${metricLabels[metric].split(" ")[0]}`;
+        if (summaryEl) summaryEl.textContent = `${visible} of ${rows.length} languages · ${rows.length}/${rows.length} exact parity · sorted by ${metricLabels[metric].split(" ")[0]}`;
       }
 
       tabs?.querySelectorAll("button[data-metric]").forEach((btn) => {

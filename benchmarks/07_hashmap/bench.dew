@@ -1,0 +1,191 @@
+extern "rt" {
+    fn os_reserve(count: U64, code: Bool) -> USize = "dd_os_reserve"
+    fn os_commit(base: USize, count: U64) -> Bool = "dd_os_commit"
+    fn os_release(base: USize, count: U64) -> Bool = "dd_os_release"
+}
+
+fn alloc_zeroed(bytes: USize) -> USize {
+    let n = u64_from_usize(bytes);
+    let p = os_reserve(n, false);
+    if p != 0usize {
+        let _ = os_commit(p, n);
+    }
+    p
+}
+
+fn mix64(x_in: U64) -> U64 {
+    var x = x_in + 0x9E3779B97F4A7C15u64;
+    x = (x ^ (x >> 30u64)) * 0xBF58476D1CE4E5B9u64;
+    x = (x ^ (x >> 27u64)) * 0x94D049BB133111EBu64;
+    x ^ (x >> 31u64)
+}
+
+struct HashMap {
+    mut keys: USize
+    mut vals: USize
+    mut states: USize
+    mut cap: USize
+    mut count: USize
+    mut used: USize
+}
+
+fn hm_init(cap: USize) -> HashMap {
+    let keys = alloc_zeroed(cap * 8usize);
+    let vals = alloc_zeroed(cap * 8usize);
+    let states = alloc_zeroed(cap);
+    HashMap::{
+        keys: keys
+        vals: vals
+        states: states
+        cap: cap
+        count: 0usize
+        used: 0usize
+    }
+}
+
+fn hm_free(m: &HashMap) -> Unit {
+    let _ = os_release(m.keys, u64_from_usize(m.cap * 8usize));
+    let _ = os_release(m.vals, u64_from_usize(m.cap * 8usize));
+    let _ = os_release(m.states, u64_from_usize(m.cap));
+}
+
+fn hm_insert_norehash(m: &HashMap, key: U64, val: U64) -> Unit {
+    let mask = m.cap - 1usize;
+    var idx = usize_from_u64_trunc(mix64(key)) & mask;
+    let none_idx: USize = 0usize - 1usize;
+    var first_tomb = none_idx;
+    while true {
+        let st = unsafe { raw_read::<U8>(m.states + idx) };
+        if st == 0u8 {
+            let target = if first_tomb != none_idx { first_tomb } else { idx };
+            if first_tomb == none_idx {
+                m.used = m.used + 1usize;
+            }
+            unsafe {
+                raw_write::<U64>(m.keys + target * 8usize, key);
+                raw_write::<U64>(m.vals + target * 8usize, val);
+                raw_write::<U8>(m.states + target, 1u8);
+            }
+            m.count = m.count + 1usize;
+            return;
+        }
+        if st == 1u8 && unsafe { raw_read::<U64>(m.keys + idx * 8usize) } == key {
+            unsafe { raw_write::<U64>(m.vals + idx * 8usize, val); }
+            return;
+        }
+        if st == 2u8 && first_tomb == none_idx {
+            first_tomb = idx;
+        }
+        idx = (idx + 1usize) & mask;
+    }
+}
+
+fn hm_rehash(m: &HashMap, new_cap: USize) -> Unit {
+    let ok = m.keys;
+    let ov = m.vals;
+    let os = m.states;
+    let ocap = m.cap;
+    m.keys = alloc_zeroed(new_cap * 8usize);
+    m.vals = alloc_zeroed(new_cap * 8usize);
+    m.states = alloc_zeroed(new_cap);
+    m.cap = new_cap;
+    m.count = 0usize;
+    m.used = 0usize;
+    var i: USize = 0usize;
+    while i < ocap {
+        if unsafe { raw_read::<U8>(os + i) } == 1u8 {
+            let k = unsafe { raw_read::<U64>(ok + i * 8usize) };
+            let v = unsafe { raw_read::<U64>(ov + i * 8usize) };
+            hm_insert_norehash(m, k, v);
+        }
+        i = i + 1usize;
+    }
+    let _ = os_release(ok, u64_from_usize(ocap * 8usize));
+    let _ = os_release(ov, u64_from_usize(ocap * 8usize));
+    let _ = os_release(os, u64_from_usize(ocap));
+}
+
+fn hm_put(m: &HashMap, key: U64, val: U64) -> Unit {
+    if (m.used + 1usize) * 10usize >= m.cap * 7usize {
+        let next_cap = if m.count * 2usize < m.cap { m.cap } else { m.cap * 2usize };
+        hm_rehash(m, next_cap);
+    }
+    hm_insert_norehash(m, key, val);
+}
+
+fn hm_del(m: &HashMap, key: U64) -> Unit {
+    let mask = m.cap - 1usize;
+    var idx = usize_from_u64_trunc(mix64(key)) & mask;
+    while true {
+        let st = unsafe { raw_read::<U8>(m.states + idx) };
+        if st == 0u8 { return; }
+        if st == 1u8 && unsafe { raw_read::<U64>(m.keys + idx * 8usize) } == key {
+            unsafe { raw_write::<U8>(m.states + idx, 2u8); }
+            m.count = m.count - 1usize;
+            return;
+        }
+        idx = (idx + 1usize) & mask;
+    }
+}
+
+fn hm_get(m: &HashMap, key: U64) -> Option<U64> {
+    let mask = m.cap - 1usize;
+    var idx = usize_from_u64_trunc(mix64(key)) & mask;
+    while true {
+        let st = unsafe { raw_read::<U8>(m.states + idx) };
+        if st == 0u8 { return Option::None; }
+        if st == 1u8 && unsafe { raw_read::<U64>(m.keys + idx * 8usize) } == key {
+            return Option::Some(unsafe { raw_read::<U64>(m.vals + idx * 8usize) });
+        }
+        idx = (idx + 1usize) & mask;
+    }
+    Option::None
+}
+
+pub fn main() -> I32 {
+    let m = hm_init(16usize);
+
+    var i: U64 = 0u64;
+    while i < 1500000u64 {
+        hm_put(&m, mix64(i + 1u64), i * 3u64 + 7u64);
+        i = i + 1u64;
+    }
+    i = 0u64;
+    while i < 500000u64 {
+        hm_del(&m, mix64(i + 1u64));
+        i = i + 1u64;
+    }
+    i = 1500000u64;
+    while i < 2000000u64 {
+        hm_put(&m, mix64(i + 1u64), i * 3u64 + 7u64);
+        i = i + 1u64;
+    }
+
+    var found: U64 = 0u64;
+    var vsum: U64 = 0u64;
+    i = 0u64;
+    while i < 2000000u64 {
+        match hm_get(&m, mix64(i + 1u64)) {
+            Some(v) => {
+                found = found + 1u64;
+                vsum = vsum + v;
+            }
+            None => {}
+        }
+        i = i + 1u64;
+    }
+
+    let final_count = u64_from_usize(m.count);
+    hm_free(&m);
+
+    let w = Writer::stdout();
+    let _ = w.write_str("RESULT=");
+    let _ = w.write_dec_u64(final_count);
+    let _ = w.write_byte(b':');
+    let _ = w.write_dec_u64(found);
+    let _ = w.write_byte(b':');
+    let _ = w.write_dec_u64(vsum);
+    let _ = w.write_byte(b'\n');
+    let _ = w.flush();
+    0i32
+}

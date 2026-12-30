@@ -136,7 +136,7 @@ export default {
         return jsonResponse({
           ok: true,
           domain: "langbench.org",
-          build: "12-29-26",
+          build: "12-30-26",
           runtime: "cloudflare-workers",
           colo: request.cf?.colo || "EDGE",
           timestamp: new Date().toISOString(),

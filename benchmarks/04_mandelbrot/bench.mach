@@ -1,0 +1,77 @@
+use A: std.allocator;
+use std.allocator.page;
+use std.print;
+use std.runtime;
+use std.types.error.err;
+use std.types.result.res;
+use std.types.size.usize;
+
+fun run_mandelbrot(a: *A.Allocator, w: usize, h: usize, max_iter: i32, out_inside: *u64, out_hash: *u64) i64 {
+    val row_bytes: usize = w >> 3;
+    val total:     usize = row_bytes * h;
+    val mem:       res[*u8, A.Error] = A.zallocate[u8](a, total);
+    if (sel mem.err) { ret 1; }
+    val img: *u8 = mem.ok;
+    fin { A.deallocate[u8](a, img, total); }
+
+    var inside: u64 = 0;
+    val inv_w:  f64 = 2.0 / w::f64;
+    val inv_h:  f64 = 2.0 / h::f64;
+
+    var y: usize = 0;
+    for (y < h) {
+        val ci:       f64 = y::f64 * inv_h - 1.0;
+        val row:      *u8 = ?img[y * row_bytes];
+        var byte_acc: u8  = 0;
+        var x:        usize = 0;
+        for (x < w) {
+            val cr:   f64 = x::f64 * inv_w - 1.5;
+            var zr:   f64 = 0.0;
+            var zi:   f64 = 0.0;
+            var iter: i32 = 0;
+            for (iter < max_iter) {
+                val zr2: f64 = zr * zr;
+                val zi2: f64 = zi * zi;
+                if (zr2 + zi2 > 4.0) { brk; }
+                zi   = 2.0 * zr * zi + ci;
+                zr   = zr2 - zi2 + cr;
+                iter = iter + 1;
+            }
+            byte_acc = byte_acc << 1;
+            if (iter == max_iter) {
+                byte_acc = byte_acc | 1;
+                inside   = inside + 1;
+            }
+            if ((x & 7) == 7) {
+                row[x >> 3] = byte_acc;
+                byte_acc    = 0;
+            }
+            x = x + 1;
+        }
+        y = y + 1;
+    }
+
+    var hash: u64   = 14695981039346656037;
+    var i:    usize = 0;
+    for (i < total) {
+        hash = (hash ^ img[i]::u64) * 1099511628211;
+        i = i + 1;
+    }
+
+    @out_inside = inside;
+    @out_hash   = hash;
+    ret 0;
+}
+
+#[symbol("main")]
+fun main(argc: i64, argv: **u8) i64 {
+    var a:    A.Allocator;
+    val made: err[A.Error] = page.make(?a);
+    if (sel made.err) { ret 1; }
+
+    var inside: u64 = 0;
+    var hash:   u64 = 0;
+    if (run_mandelbrot(?a, 2048, 2048, 256, ?inside, ?hash) != 0) { ret 1; }
+    print.printlnf("RESULT={}:{}", inside, hash);
+    ret 0;
+}

@@ -1,0 +1,207 @@
+extern "rt" {
+    fn os_reserve(count: U64, code: Bool) -> USize = "dd_os_reserve"
+    fn os_commit(base: USize, count: U64) -> Bool = "dd_os_commit"
+    fn os_release(base: USize, count: U64) -> Bool = "dd_os_release"
+}
+
+const NUM_NODES: USize = 200000usize
+const DEG: USize = 6usize
+const NUM_EDGES: USize = 1200000usize
+const INF_DIST: U64 = 0x3fffffffffffffffu64
+
+fn alloc_zeroed(bytes: USize) -> USize {
+    let n = u64_from_usize(bytes);
+    let p = os_reserve(n, false);
+    if p != 0usize {
+        let _ = os_commit(p, n);
+    }
+    p
+}
+
+struct Rng {
+    mut state: U64
+}
+
+fn splitmix64(r: &Rng) -> U64 {
+    r.state = r.state + 0x9e3779b97f4a7c15u64;
+    var z = r.state;
+    z = (z ^ (z >> 30u64)) * 0xbf58476d1ce4e5b9u64;
+    z = (z ^ (z >> 27u64)) * 0x94d049bb133111ebu64;
+    z ^ (z >> 31u64)
+}
+
+struct Heap {
+    mut dist: USize
+    mut node: USize
+    mut len: USize
+    mut cap: USize
+}
+
+fn heap_push(h: &Heap, d: U64, u: U32) -> Unit {
+    if h.len == h.cap {
+        let ncap = if h.cap == 0usize { 1024usize } else { h.cap * 2usize };
+        let nd = alloc_zeroed(ncap * 8usize);
+        let nn = alloc_zeroed(ncap * 4usize);
+        if h.len > 0usize {
+            unsafe {
+                raw_mem_copy(nd, h.dist, h.len * 8usize);
+                raw_mem_copy(nn, h.node, h.len * 4usize);
+            }
+        }
+        if h.cap > 0usize {
+            let _ = os_release(h.dist, u64_from_usize(h.cap * 8usize));
+            let _ = os_release(h.node, u64_from_usize(h.cap * 4usize));
+        }
+        h.dist = nd;
+        h.node = nn;
+        h.cap = ncap;
+    }
+    var i = h.len;
+    h.len = h.len + 1usize;
+    while i > 0usize {
+        let p = (i - 1usize) >> 1usize;
+        let pd = unsafe { raw_read::<U64>(h.dist + p * 8usize) };
+        if pd <= d { break; }
+        let pn = unsafe { raw_read::<U32>(h.node + p * 4usize) };
+        unsafe {
+            raw_write::<U64>(h.dist + i * 8usize, pd);
+            raw_write::<U32>(h.node + i * 4usize, pn);
+        }
+        i = p;
+    }
+    unsafe {
+        raw_write::<U64>(h.dist + i * 8usize, d);
+        raw_write::<U32>(h.node + i * 4usize, u);
+    }
+}
+
+fn heap_sift_down(h: &Heap, n: USize, last_d: U64, last_n: U32) -> Unit {
+    var i: USize = 0usize;
+    while true {
+        let l = (i << 1usize) + 1usize;
+        if l >= n { break; }
+        let r = l + 1usize;
+        let ld = unsafe { raw_read::<U64>(h.dist + l * 8usize) };
+        var c = l;
+        var cd = ld;
+        if r < n {
+            let rd = unsafe { raw_read::<U64>(h.dist + r * 8usize) };
+            if rd < ld {
+                c = r;
+                cd = rd;
+            }
+        }
+        if last_d <= cd { break; }
+        let cn = unsafe { raw_read::<U32>(h.node + c * 4usize) };
+        unsafe {
+            raw_write::<U64>(h.dist + i * 8usize, cd);
+            raw_write::<U32>(h.node + i * 4usize, cn);
+        }
+        i = c;
+    }
+    unsafe {
+        raw_write::<U64>(h.dist + i * 8usize, last_d);
+        raw_write::<U32>(h.node + i * 4usize, last_n);
+    }
+}
+
+pub fn main() -> I32 {
+    let to = alloc_zeroed(NUM_EDGES * 4usize);
+    let wt = alloc_zeroed(NUM_EDGES * 4usize);
+    let dist = alloc_zeroed(NUM_NODES * 8usize);
+    if to == 0usize || wt == 0usize || dist == 0usize { return 1i32; }
+
+    let rng = Rng::{ state: 0x123456789abcdef0u64 };
+    var u: USize = 0usize;
+    while u < NUM_NODES {
+        let base = u * DEG;
+        let nxt: U32 = if u + 1usize < NUM_NODES { u32_from_usize_trunc(u + 1usize) } else { 0u32 };
+        let w0 = u32_low((splitmix64(&rng) % 997u64) + 1u64);
+        unsafe {
+            raw_write::<U32>(to + base * 4usize, nxt);
+            raw_write::<U32>(wt + base * 4usize, w0);
+        }
+        var k: USize = 1usize;
+        while k < DEG {
+            let r1 = splitmix64(&rng);
+            let r2 = splitmix64(&rng);
+            let tv = u32_low(r1 % 200000u64);
+            let wv = u32_low((r2 % 997u64) + 1u64);
+            unsafe {
+                raw_write::<U32>(to + (base + k) * 4usize, tv);
+                raw_write::<U32>(wt + (base + k) * 4usize, wv);
+            }
+            k = k + 1usize;
+        }
+        u = u + 1usize;
+    }
+
+    let heap = Heap::{ dist: 0usize; node: 0usize; len: 0usize; cap: 0usize };
+    var checksum: U64 = 0u64;
+    var max_dist: U64 = 0u64;
+
+    var src: U32 = 0u32;
+    while src < 3u32 {
+        var i: USize = 0usize;
+        while i < NUM_NODES {
+            unsafe { raw_write::<U64>(dist + i * 8usize, INF_DIST); }
+            i = i + 1usize;
+        }
+        heap.len = 0usize;
+        unsafe { raw_write::<U64>(dist + usize_from_u32(src) * 8usize, 0u64); }
+        heap_push(&heap, 0u64, src);
+
+        while heap.len > 0usize {
+            let cur_d = unsafe { raw_read::<U64>(heap.dist) };
+            let cur_n = unsafe { raw_read::<U32>(heap.node) };
+            heap.len = heap.len - 1usize;
+            if heap.len > 0usize {
+                let ld = unsafe { raw_read::<U64>(heap.dist + heap.len * 8usize) };
+                let ln = unsafe { raw_read::<U32>(heap.node + heap.len * 4usize) };
+                heap_sift_down(&heap, heap.len, ld, ln);
+            }
+            if cur_d > unsafe { raw_read::<U64>(dist + usize_from_u32(cur_n) * 8usize) } {
+                continue;
+            }
+            let base = usize_from_u32(cur_n) * DEG;
+            var k: USize = 0usize;
+            while k < DEG {
+                let v = unsafe { raw_read::<U32>(to + (base + k) * 4usize) };
+                let wv = unsafe { raw_read::<U32>(wt + (base + k) * 4usize) };
+                let nd = cur_d + u64_from_u32(wv);
+                let voff = usize_from_u32(v) * 8usize;
+                if nd < unsafe { raw_read::<U64>(dist + voff) } {
+                    unsafe { raw_write::<U64>(dist + voff, nd); }
+                    heap_push(&heap, nd, v);
+                }
+                k = k + 1usize;
+            }
+        }
+
+        i = 0usize;
+        while i < NUM_NODES {
+            let di = unsafe { raw_read::<U64>(dist + i * 8usize) };
+            checksum = checksum + di;
+            if di > max_dist { max_dist = di; }
+            i = i + 1usize;
+        }
+        src = src + 1u32;
+    }
+
+    if heap.cap > 0usize {
+        let _ = os_release(heap.dist, u64_from_usize(heap.cap * 8usize));
+        let _ = os_release(heap.node, u64_from_usize(heap.cap * 4usize));
+    }
+    let _ = os_release(dist, u64_from_usize(NUM_NODES * 8usize));
+    let _ = os_release(wt, u64_from_usize(NUM_EDGES * 4usize));
+    let _ = os_release(to, u64_from_usize(NUM_EDGES * 4usize));
+
+    let w = Writer::stdout();
+    let _ = w.write_str("RESULT=");
+    let _ = w.write_dec_u64(checksum);
+    let _ = w.write_byte(b' ');
+    let _ = w.write_dec_u64(max_dist);
+    let _ = w.write_byte(b'\n');
+    let _ = w.flush();
+    0i32
+}

@@ -1,0 +1,278 @@
+use A: std.allocator;
+use std.allocator.page;
+use std.print;
+use std.runtime;
+use std.types.error.err;
+use std.types.result.res;
+use std.types.size.usize;
+use std.types.string.str;
+
+rec Parser {
+    buf:        *u8;
+    len:        usize;
+    pos:        usize;
+    obj_count:  i64;
+    str_bytes:  i64;
+    int_sum:    i64;
+    dec_sum:    i64;
+    true_count: i64;
+}
+
+fun skip_ws(p: *Parser) {
+    for (p.pos < p.len) {
+        val c: u8 = p.buf[p.pos];
+        if (c == ' ' || c == '\n' || c == '\r' || c == '\t') {
+            p.pos = p.pos + 1;
+        }
+        or {
+            brk;
+        }
+    }
+}
+
+fun parse_string(p: *Parser) {
+    p.pos = p.pos + 1;
+    for (p.pos < p.len) {
+        val c: u8 = p.buf[p.pos];
+        p.pos = p.pos + 1;
+        if (c == '"') { ret; }
+        if (c == '\\' && p.pos < p.len) {
+            p.pos       = p.pos + 1;
+            p.str_bytes = p.str_bytes + 1;
+        }
+        or {
+            p.str_bytes = p.str_bytes + 1;
+        }
+    }
+}
+
+fun parse_object(p: *Parser) {
+    p.obj_count = p.obj_count + 1;
+    p.pos       = p.pos + 1;
+    skip_ws(p);
+    if (p.pos < p.len && p.buf[p.pos] == '}') {
+        p.pos = p.pos + 1;
+        ret;
+    }
+    for (p.pos < p.len) {
+        skip_ws(p);
+        parse_string(p);
+        skip_ws(p);
+        if (p.pos < p.len && p.buf[p.pos] == ':') { p.pos = p.pos + 1; }
+        parse_value(p);
+        skip_ws(p);
+        if (p.pos < p.len && p.buf[p.pos] == ',') {
+            p.pos = p.pos + 1;
+        }
+        or (p.pos < p.len && p.buf[p.pos] == '}') {
+            p.pos = p.pos + 1;
+            ret;
+        }
+        or {
+            ret;
+        }
+    }
+}
+
+fun parse_array(p: *Parser) {
+    p.pos = p.pos + 1;
+    skip_ws(p);
+    if (p.pos < p.len && p.buf[p.pos] == ']') {
+        p.pos = p.pos + 1;
+        ret;
+    }
+    for (p.pos < p.len) {
+        parse_value(p);
+        skip_ws(p);
+        if (p.pos < p.len && p.buf[p.pos] == ',') {
+            p.pos = p.pos + 1;
+        }
+        or (p.pos < p.len && p.buf[p.pos] == ']') {
+            p.pos = p.pos + 1;
+            ret;
+        }
+        or {
+            ret;
+        }
+    }
+}
+
+fun parse_number(p: *Parser) {
+    var sign: i64 = 1;
+    if (p.pos < p.len && p.buf[p.pos] == '-') {
+        sign  = -1;
+        p.pos = p.pos + 1;
+    }
+    var iv: i64 = 0;
+    for (p.pos < p.len) {
+        val c: u8 = p.buf[p.pos];
+        if (c >= '0' && c <= '9') {
+            iv    = iv * 10 + (c - '0')::i64;
+            p.pos = p.pos + 1;
+        }
+        or {
+            brk;
+        }
+    }
+    if (p.pos < p.len && p.buf[p.pos] == '.') {
+        p.pos = p.pos + 1;
+        var frac:   i64 = 0;
+        var digits: i32 = 0;
+        for (p.pos < p.len) {
+            val c: u8 = p.buf[p.pos];
+            if (c >= '0' && c <= '9') {
+                if (digits < 2) {
+                    frac   = frac * 10 + (c - '0')::i64;
+                    digits = digits + 1;
+                }
+                p.pos = p.pos + 1;
+            }
+            or {
+                brk;
+            }
+        }
+        for (digits < 2) {
+            frac   = frac * 10;
+            digits = digits + 1;
+        }
+        p.dec_sum = p.dec_sum + sign * (iv * 100 + frac);
+    }
+    or {
+        p.int_sum = p.int_sum + sign * iv;
+    }
+}
+
+fun parse_value(p: *Parser) {
+    skip_ws(p);
+    if (p.pos >= p.len) { ret; }
+    val c: u8 = p.buf[p.pos];
+    if (c == '{') {
+        parse_object(p);
+    }
+    or (c == '[') {
+        parse_array(p);
+    }
+    or (c == '"') {
+        parse_string(p);
+    }
+    or (c == 't') {
+        p.true_count = p.true_count + 1;
+        p.pos        = p.pos + 4;
+    }
+    or (c == 'f') {
+        p.pos = p.pos + 5;
+    }
+    or (c == 'n') {
+        p.pos = p.pos + 4;
+    }
+    or {
+        parse_number(p);
+    }
+}
+
+fun append_str(dst: *u8, pos0: usize, s: str) usize {
+    var pos: usize = pos0;
+    var i:   usize = 0;
+    for (s[i] != 0) {
+        dst[pos] = s[i];
+        pos      = pos + 1;
+        i        = i + 1;
+    }
+    ret pos;
+}
+
+fun append_i64(dst: *u8, pos0: usize, v0: i64) usize {
+    var pos: usize = pos0;
+    var v:   i64   = v0;
+    if (v < 0) {
+        dst[pos] = '-';
+        pos      = pos + 1;
+        v        = -v;
+    }
+    var tmp: [32]u8;
+    var n:   usize = 0;
+    if (v == 0) {
+        tmp[n] = '0';
+        n      = n + 1;
+    }
+    or {
+        for (v > 0) {
+            tmp[n] = ('0'::i64 + (v % 10))::u8;
+            n      = n + 1;
+            v      = v / 10;
+        }
+    }
+    for (n > 0) {
+        n        = n - 1;
+        dst[pos] = tmp[n];
+        pos      = pos + 1;
+    }
+    ret pos;
+}
+
+#[symbol("main")]
+fun main(argc: i64, argv: **u8) i64 {
+    var a:    A.Allocator;
+    val made: err[A.Error] = page.make(?a);
+    if (sel made.err) { ret 1; }
+
+    val count: i64               = 100000;
+    val cap:   usize             = count::usize * 128 + 64;
+    val mem:   res[*u8, A.Error] = A.allocate[u8](?a, cap);
+    if (sel mem.err) { ret 1; }
+    val buf: *u8 = mem.ok;
+    fin { A.deallocate[u8](?a, buf, cap); }
+
+    var pos: usize = 0;
+    buf[pos] = '[';
+    pos      = pos + 1;
+    var i: i64 = 0;
+    for (i < count) {
+        if (i > 0) {
+            buf[pos] = ',';
+            pos      = pos + 1;
+        }
+        pos = append_str(buf, pos, "{\"id\":");
+        pos = append_i64(buf, pos, i);
+        if (i % 3 != 0) {
+            pos = append_str(buf, pos, ",\"active\":true,\"score\":");
+        }
+        or {
+            pos = append_str(buf, pos, ",\"active\":false,\"score\":");
+        }
+        pos      = append_i64(buf, pos, (i * 17) % 1000);
+        buf[pos] = '.';
+        pos      = pos + 1;
+        val frac: i64 = (i * 31) % 100;
+        if (frac < 10) {
+            buf[pos] = '0';
+            pos      = pos + 1;
+        }
+        pos = append_i64(buf, pos, frac);
+        if ((i & 1) == 0) {
+            pos = append_str(buf, pos, ",\"tags\":[\"alpha\",");
+        }
+        or {
+            pos = append_str(buf, pos, ",\"tags\":[\"gamma\",");
+        }
+        if ((i & 2) == 0) {
+            pos = append_str(buf, pos, "\"beta\"],\"meta\":{\"x\":");
+        }
+        or {
+            pos = append_str(buf, pos, "\"delta\"],\"meta\":{\"x\":");
+        }
+        pos = append_i64(buf, pos, (i * 13) % 500);
+        pos = append_str(buf, pos, ",\"y\":");
+        pos = append_i64(buf, pos, -((i * 7) % 500));
+        pos = append_str(buf, pos, "}}");
+        i   = i + 1;
+    }
+    buf[pos] = ']';
+    pos      = pos + 1;
+
+    var p: Parser = Parser{buf: buf, len: pos};
+    parse_value(?p);
+
+    print.printlnf("RESULT={}:{}:{}:{}:{}", p.obj_count, p.str_bytes, p.int_sum, p.dec_sum, p.true_count);
+    ret 0;
+}

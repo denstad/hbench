@@ -1,0 +1,111 @@
+use A: std.allocator;
+use std.allocator.page;
+use std.print;
+use std.runtime;
+use std.sync.thread;
+use std.types.error.err;
+use std.types.result.res;
+use std.types.size.usize;
+
+val WIDTH:    usize = 4096;
+val HEIGHT:   usize = 4096;
+val MAX_ITER: i32   = 256;
+val THREADS:  usize = 16;
+
+rec WorkerArgs {
+    tid:    usize;
+    img:    *u8;
+    inside: u64;
+    iters:  u64;
+    hash:   u64;
+}
+
+fun worker(arg: *u8) {
+    val w:         *WorkerArgs = arg::*WorkerArgs;
+    val row_bytes: usize       = WIDTH >> 3;
+    val inv_w:     f64         = 2.0 / WIDTH::f64;
+    val inv_h:     f64         = 2.0 / HEIGHT::f64;
+    var inside:    u64         = 0;
+    var total_it:  u64         = 0;
+    var xor_hash:  u64         = 0;
+
+    var y: usize = w.tid;
+    for (y < HEIGHT) {
+        val ci:       f64 = y::f64 * inv_h - 1.0;
+        val row:      *u8 = ?w.img[y * row_bytes];
+        var byte_acc: u8  = 0;
+        var rh:       u64 = 14695981039346656037 ^ ((y + 1)::u64 * 0x9E3779B97F4A7C15);
+        var x:        usize = 0;
+        for (x < WIDTH) {
+            val cr:   f64 = x::f64 * inv_w - 1.5;
+            var zr:   f64 = 0.0;
+            var zi:   f64 = 0.0;
+            var iter: i32 = 0;
+            for (iter < MAX_ITER) {
+                val zr2: f64 = zr * zr;
+                val zi2: f64 = zi * zi;
+                if (zr2 + zi2 > 4.0) { brk; }
+                zi   = 2.0 * zr * zi + ci;
+                zr   = zr2 - zi2 + cr;
+                iter = iter + 1;
+            }
+            total_it = total_it + iter::u64;
+            byte_acc = byte_acc << 1;
+            if (iter == MAX_ITER) {
+                byte_acc = byte_acc | 1;
+                inside   = inside + 1;
+            }
+            if ((x & 7) == 7) {
+                row[x >> 3] = byte_acc;
+                rh          = (rh ^ byte_acc::u64) * 1099511628211;
+                byte_acc    = 0;
+            }
+            x = x + 1;
+        }
+        xor_hash = xor_hash ^ rh;
+        y        = y + THREADS;
+    }
+
+    w.inside = inside;
+    w.iters  = total_it;
+    w.hash   = xor_hash;
+}
+
+#[symbol("main")]
+fun main(argc: i64, argv: **u8) i64 {
+    var a:    A.Allocator;
+    val made: err[A.Error] = page.make(?a);
+    if (sel made.err) { ret 1; }
+
+    val total: usize             = (WIDTH >> 3) * HEIGHT;
+    val mem:   res[*u8, A.Error] = A.allocate[u8](?a, total);
+    if (sel mem.err) { ret 1; }
+    val img: *u8 = mem.ok;
+    fin { A.deallocate[u8](?a, img, total); }
+
+    var th:   [16]thread.Thread;
+    var args: [16]WorkerArgs;
+    var i:    usize = 0;
+    for (i < THREADS) {
+        args[i] = WorkerArgs{tid: i, img: img};
+        val op: thread.Operation = thread.spawn_with(worker, (?args[i])::*u8, ?th[i]);
+        if (sel op.err) { ret 1; }
+        i = i + 1;
+    }
+
+    var inside: u64 = 0;
+    var iters:  u64 = 0;
+    var hash:   u64 = 0;
+    i = 0;
+    for (i < THREADS) {
+        val op: thread.Operation = thread.join(?th[i]);
+        if (sel op.err) { ret 1; }
+        inside = inside + args[i].inside;
+        iters  = iters + args[i].iters;
+        hash   = hash ^ args[i].hash;
+        i      = i + 1;
+    }
+
+    print.printlnf("RESULT={}:{}:{}", inside, iters, hash);
+    ret 0;
+}

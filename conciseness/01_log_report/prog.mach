@@ -1,0 +1,193 @@
+use A: std.allocator;
+use std.allocator.page;
+use std.collections.sort;
+use std.collections.vector;
+use std.collections.vector.Vector;
+use std.input;
+use std.print;
+use std.runtime;
+use std.text.string.str_dup;
+use std.text.string.str_free;
+use std.types.bool.bool;
+use std.types.bool.false;
+use std.types.bool.true;
+use std.types.char.char_is_space;
+use std.types.error.err;
+use std.types.result.res;
+use std.types.size.usize;
+use std.types.string.str;
+use std.types.string.str_compare;
+use std.types.string.str_equals;
+
+rec Service {
+    name:    str;
+    count:   i64;
+    errors:  i64;
+    bytes:   i64;
+    sum_lat: i64;
+    lats:    Vector[i64];
+    min_ms:  i64;
+    avg_ms:  i64;
+    p95_ms:  i64;
+    max_ms:  i64;
+}
+
+fun parse_u64(s: str, out: *i64) bool {
+    if (s == nil || s[0] == 0) { ret false; }
+    var v: i64   = 0;
+    var i: usize = 0;
+    for (s[i] != 0) {
+        val c: u8 = s[i];
+        if (c < '0' || c > '9') { ret false; }
+        v = v * 10 + (c - '0')::i64;
+        i = i + 1;
+    }
+    @out = v;
+    ret true;
+}
+
+fun cmp_service(x: *Service, y: *Service) i64 {
+    if (x.errors != y.errors) {
+        if (x.errors < y.errors) { ret 1; }
+        ret -1;
+    }
+    if (x.p95_ms != y.p95_ms) {
+        if (x.p95_ms < y.p95_ms) { ret 1; }
+        ret -1;
+    }
+    ret str_compare(x.name, y.name);
+}
+
+fun find_or_add(svcs: *Vector[Service], a: *A.Allocator, name: str) *Service {
+    var i: usize = 0;
+    for (i < svcs.len) {
+        if (str_equals(svcs.data[i].name, name)) { ret ?svcs.data[i]; }
+        i = i + 1;
+    }
+    val dup: res[str, A.Error] = str_dup(a, name);
+    if (sel dup.err) { ret nil; }
+    val svc: Service = Service{name: dup.ok, lats: vector.init[i64](a)};
+    val pushed: res[usize, A.Error] = vector.push[Service](svcs, svc);
+    if (sel pushed.err) { ret nil; }
+    ret ?svcs.data[svcs.len - 1];
+}
+
+#[symbol("main")]
+fun main(argc: i64, argv: **u8) i64 {
+    var a:    A.Allocator;
+    val made: err[A.Error] = page.make(?a);
+    if (sel made.err) { ret 1; }
+
+    var svcs: Vector[Service] = vector.init[Service](?a);
+    fin {
+        var i: usize = 0;
+        for (i < svcs.len) {
+            str_free(?a, svcs.data[i].name);
+            vector.dnit[i64](?svcs.data[i].lats);
+            i = i + 1;
+        }
+        vector.dnit[Service](?svcs);
+    }
+
+    var buf:         [4096]u8;
+    var header_seen: bool = false;
+    var matched:     i64  = 0;
+    var filtered:    i64  = 0;
+    var malformed:   i64  = 0;
+
+    for {
+        val got: res[usize, input.InputError] = input.read_line(?buf[0], 4096);
+        if (sel got.err) { brk; }
+
+        var start: usize = 0;
+        var end:   usize = got.ok;
+        for (start < end && char_is_space(buf[start])) { start = start + 1; }
+        for (end > start && char_is_space(buf[end - 1])) { end = end - 1; }
+        buf[end] = 0;
+
+        val line: str = ?buf[start];
+        if (start == end || line[0] == '#') { cnt; }
+        if (!header_seen && str_equals(line, "ts,env,service,path,status,latency_ms,bytes")) {
+            header_seen = true;
+            cnt;
+        }
+
+        var fields: [8]str;
+        var nf:     usize = 0;
+        var cur:    usize = start;
+        for (nf < 8) {
+            fields[nf] = ?buf[cur];
+            nf         = nf + 1;
+            var pos: usize = cur;
+            for (pos < end && buf[pos] != ',') { pos = pos + 1; }
+            if (pos == end) { brk; }
+            buf[pos] = 0;
+            cur      = pos + 1;
+        }
+
+        var ts:     i64 = 0;
+        var status: i64 = 0;
+        var lat:    i64 = 0;
+        var nbytes: i64 = 0;
+        val valid:  bool = nf == 7
+            && parse_u64(fields[0], ?ts)
+            && fields[1][0] != 0
+            && fields[2][0] != 0
+            && fields[3][0] != 0
+            && parse_u64(fields[4], ?status)
+            && status >= 100
+            && status <= 599
+            && parse_u64(fields[5], ?lat)
+            && parse_u64(fields[6], ?nbytes);
+        if (!valid) {
+            malformed = malformed + 1;
+            cnt;
+        }
+        if (!str_equals(fields[1], "prod") || str_equals(fields[3], "/health")) {
+            filtered = filtered + 1;
+            cnt;
+        }
+
+        matched = matched + 1;
+        val s: *Service = find_or_add(?svcs, ?a, fields[2]);
+        if (s == nil) { ret 1; }
+        val pushed: res[usize, A.Error] = vector.push[i64](?s.lats, lat);
+        if (sel pushed.err) { ret 1; }
+        s.count = s.count + 1;
+        if (status >= 500) { s.errors = s.errors + 1; }
+        s.bytes   = s.bytes + nbytes;
+        s.sum_lat = s.sum_lat + lat;
+    }
+
+    var i: usize = 0;
+    for (i < svcs.len) {
+        val s: *Service = ?svcs.data[i];
+        sort.sort[i64](s.lats.data, s.lats.len);
+        var idx: i64 = (95 * s.count + 99) / 100 - 1;
+        if (idx < 0)        { idx = 0; }
+        if (idx >= s.count) { idx = s.count - 1; }
+        s.min_ms = s.lats.data[0];
+        s.avg_ms = s.sum_lat / s.count;
+        s.p95_ms = s.lats.data[idx::usize];
+        s.max_ms = s.lats.data[(s.count - 1)::usize];
+        i        = i + 1;
+    }
+    sort.sort_by[Service](svcs.data, svcs.len, cmp_service);
+
+    print.printf(
+        "RESULT={{\"matched\":{},\"filtered\":{},\"malformed\":{},\"services\":[",
+        matched, filtered, malformed,
+    );
+    i = 0;
+    for (i < svcs.len) {
+        val s: *Service = ?svcs.data[i];
+        if (i > 0) { print.print(","); }
+        print.printf(
+            "{{\"service\":\"{}\",\"count\":{},\"errors\":{},\"bytes\":{},\"min_ms\":{},\"avg_ms\":{},\"p95_ms\":{},\"max_ms\":{}}}",
+            s.name, s.count, s.errors, s.bytes, s.min_ms, s.avg_ms, s.p95_ms, s.max_ms,
+        );
+        i = i + 1;
+    }
+    print.println("]}");
+    ret 0;
+}

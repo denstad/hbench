@@ -15,7 +15,8 @@ Every language is judged against the same **C (`gcc -O3 -std=c11 -pthread -lm`)*
 5. **No hidden C/FFI shortcuts:** Implement each benchmark in the submitted language itself. Do not wrap C libraries (GMP, BLAS, OpenSSL, regex engines, or compiled C helpers) to do the benchmark's core work.
 6. **Threading parity on MT workloads (`16`–`20`):** Use the language's standard concurrency mechanism (OS threads, thread pool, or runtime tasks) matching the workload's worker count (`16` workers where specified) and deterministic reduction order.
 7. **Transparent memory model:** Document the language's memory management honestly (`Manual`, `GC`, `ARC`, `Arena`, `Ownership`, etc.). For **H**, benchmarks use `@[nogc]` / `--no-gc` unless explicitly profiling the GC itself.
-8. **Reproducible toolchain setup:** Specify the exact compiler/runtime name, version, install method, and license. Proprietary or closed-source toolchains that cannot be installed and reproduced cleanly on the reference Linux host cannot be ranked.
+8. **Up-to-date reproducible toolchain setup (Hard Rule):** Every language in `hbench` must be tested on an **up-to-date stable release** of its compiler/runtime. Specify the exact compiler/runtime name, version, install method, and license. Proprietary or closed-source toolchains that cannot be installed and reproduced cleanly on the reference Linux host cannot be ranked.
+9. **Active development requirement (3-month rule):** Languages must remain actively maintained. Any language that is no longer developed or has not received upstream updates in **3 months** is automatically removed from the benchmark suite.
 
 ## Step-by-Step: Adding a New Language
 

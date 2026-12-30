@@ -1,0 +1,305 @@
+use A: std.allocator;
+use std.allocator.page;
+use std.math.float;
+use std.print;
+use std.runtime;
+use std.sync.thread;
+use std.types.bool.bool;
+use std.types.bool.false;
+use std.types.bool.true;
+use std.types.error.err;
+use std.types.result.res;
+use std.types.size.usize;
+
+val WIDTH:   i32   = 1024;
+val HEIGHT:  i32   = 1024;
+val AA:      i32   = 4;
+val THREADS: usize = 16;
+
+rec Vec3 {
+    x: f64;
+    y: f64;
+    z: f64;
+}
+
+rec Sphere {
+    center: Vec3;
+    radius: f64;
+    color:  Vec3;
+    refl:   f64;
+}
+
+#[inline("always")]
+fun vadd(a: Vec3, b: Vec3) Vec3 {
+    ret Vec3{x: a.x + b.x, y: a.y + b.y, z: a.z + b.z};
+}
+
+#[inline("always")]
+fun vsub(a: Vec3, b: Vec3) Vec3 {
+    ret Vec3{x: a.x - b.x, y: a.y - b.y, z: a.z - b.z};
+}
+
+#[inline("always")]
+fun vmul(a: Vec3, s: f64) Vec3 {
+    ret Vec3{x: a.x * s, y: a.y * s, z: a.z * s};
+}
+
+#[inline("always")]
+fun vdot(a: Vec3, b: Vec3) f64 {
+    ret a.x * b.x + a.y * b.y + a.z * b.z;
+}
+
+#[inline("always")]
+fun vnorm(a: Vec3) Vec3 {
+    ret vmul(a, 1.0 / float.sqrt_f64(vdot(a, a)));
+}
+
+val SPHERES: [6]Sphere = [6]Sphere{
+    Sphere{center: Vec3{x: 0.0, y: 0.0, z: -4.5}, radius: 1.0, color: Vec3{x: 0.90, y: 0.25, z: 0.20}, refl: 0.35},
+    Sphere{center: Vec3{x: -2.1, y: -0.2, z: -5.2}, radius: 0.8, color: Vec3{x: 0.20, y: 0.85, z: 0.30}, refl: 0.25},
+    Sphere{center: Vec3{x: 2.0, y: 0.1, z: -5.0}, radius: 0.9, color: Vec3{x: 0.20, y: 0.45, z: 0.95}, refl: 0.45},
+    Sphere{center: Vec3{x: -0.8, y: 1.2, z: -6.2}, radius: 0.7, color: Vec3{x: 0.95, y: 0.85, z: 0.20}, refl: 0.30},
+    Sphere{center: Vec3{x: 1.1, y: -0.4, z: -3.2}, radius: 0.45, color: Vec3{x: 0.85, y: 0.30, z: 0.90}, refl: 0.50},
+    Sphere{center: Vec3{x: -1.2, y: -0.55, z: -3.4}, radius: 0.35, color: Vec3{x: 0.25, y: 0.90, z: 0.90}, refl: 0.40},
+};
+
+fun intersect_scene(ro: Vec3, rd: Vec3, out_t: *f64, out_n: *Vec3, out_col: *Vec3, out_refl: *f64) bool {
+    var best_t: f64   = 1e30;
+    var hit:    bool  = false;
+    var i:      usize = 0;
+    for (i < 6) {
+        val sp:   Sphere = SPHERES[i];
+        val oc:   Vec3   = vsub(ro, sp.center);
+        val b:    f64    = vdot(oc, rd);
+        val c:    f64    = vdot(oc, oc) - sp.radius * sp.radius;
+        val disc: f64    = b * b - c;
+        if (disc > 0.0) {
+            val s: f64 = float.sqrt_f64(disc);
+            var t: f64 = -b - s;
+            if (t < 1e-4) { t = -b + s; }
+            if (t > 1e-4 && t < best_t) {
+                best_t    = t;
+                val p: Vec3 = vadd(ro, vmul(rd, t));
+                @out_n    = vmul(vsub(p, sp.center), 1.0 / sp.radius);
+                @out_col  = sp.color;
+                @out_refl = sp.refl;
+                hit       = true;
+            }
+        }
+        i = i + 1;
+    }
+
+    if (rd.y < -1e-6 || rd.y > 1e-6) {
+        val t: f64 = (-1.0 - ro.y) / rd.y;
+        if (t > 1e-4 && t < best_t) {
+            best_t = t;
+            val p:   Vec3 = vadd(ro, vmul(rd, t));
+            val cx:  i32  = float.floor_f64(p.x * 1.5)::i32;
+            val cz:  i32  = float.floor_f64(p.z * 1.5)::i32;
+            val chk: i32  = (cx + cz) & 1;
+            @out_n = Vec3{x: 0.0, y: 1.0, z: 0.0};
+            if (chk != 0) {
+                @out_col = Vec3{x: 0.85, y: 0.85, z: 0.85};
+            }
+            or {
+                @out_col = Vec3{x: 0.20, y: 0.22, z: 0.26};
+            }
+            @out_refl = 0.20;
+            hit       = true;
+        }
+    }
+
+    @out_t = best_t;
+    ret hit;
+}
+
+fun in_shadow(p: Vec3, ldir: Vec3, max_d: f64) bool {
+    var i: usize = 0;
+    for (i < 6) {
+        val sp:   Sphere = SPHERES[i];
+        val oc:   Vec3   = vsub(p, sp.center);
+        val b:    f64    = vdot(oc, ldir);
+        val c:    f64    = vdot(oc, oc) - sp.radius * sp.radius;
+        val disc: f64    = b * b - c;
+        if (disc > 0.0) {
+            val s: f64 = float.sqrt_f64(disc);
+            val t: f64 = -b - s;
+            if (t > 1e-4 && t < max_d) { ret true; }
+        }
+        i = i + 1;
+    }
+    ret false;
+}
+
+fun trace_ray(ro0: Vec3, rd0: Vec3) Vec3 {
+    val light_pos: Vec3 = Vec3{x: 4.0, y: 6.0, z: -1.0};
+    var ro:        Vec3 = ro0;
+    var rd:        Vec3 = rd0;
+    var accum:     Vec3 = Vec3{x: 0.0, y: 0.0, z: 0.0};
+    var weight:    f64  = 1.0;
+
+    var bounce: i32 = 0;
+    for (bounce < 4) {
+        var t:    f64  = 0.0;
+        var refl: f64  = 0.0;
+        var n:    Vec3 = Vec3{x: 0.0, y: 0.0, z: 0.0};
+        var col:  Vec3 = Vec3{x: 0.0, y: 0.0, z: 0.0};
+        if (!intersect_scene(ro, rd, ?t, ?n, ?col, ?refl)) {
+            val sky: f64  = 0.5 * (rd.y + 1.0);
+            val bg:  Vec3 = Vec3{x: 0.15 + 0.35 * sky, y: 0.25 + 0.45 * sky, z: 0.45 + 0.50 * sky};
+            accum = vadd(accum, vmul(bg, weight));
+            brk;
+        }
+
+        val p:     Vec3 = vadd(ro, vmul(rd, t));
+        val to_l:  Vec3 = vsub(light_pos, p);
+        val ldist: f64  = float.sqrt_f64(vdot(to_l, to_l));
+        val ldir:  Vec3 = vmul(to_l, 1.0 / ldist);
+
+        var diff: f64 = 0.0;
+        var spec: f64 = 0.0;
+        if (!in_shadow(vadd(p, vmul(n, 1e-4)), ldir, ldist)) {
+            val ndl: f64 = vdot(n, ldir);
+            if (ndl > 0.0) {
+                diff = ndl;
+                val hvec: Vec3 = vnorm(vsub(ldir, rd));
+                val ndh:  f64  = vdot(n, hvec);
+                if (ndh > 0.0) {
+                    val p2:  f64 = ndh * ndh;
+                    val p4:  f64 = p2 * p2;
+                    val p8:  f64 = p4 * p4;
+                    val p16: f64 = p8 * p8;
+                    spec = p16 * p16 * 0.6;
+                }
+            }
+        }
+
+        val shade:   f64  = 0.14 + 0.86 * diff;
+        val local_c: Vec3 = Vec3{
+            x: col.x * shade + spec,
+            y: col.y * shade + spec,
+            z: col.z * shade + spec,
+        };
+        accum  = vadd(accum, vmul(local_c, weight * (1.0 - refl)));
+        weight = weight * refl;
+        if (weight < 0.01) { brk; }
+
+        val rdn: f64 = vdot(rd, n);
+        rd     = vnorm(vsub(rd, vmul(n, 2.0 * rdn)));
+        ro     = vadd(p, vmul(n, 1e-4));
+        bounce = bounce + 1;
+    }
+    ret accum;
+}
+
+#[inline("always")]
+fun clamp01(v: f64) f64 {
+    if (v > 1.0) { ret 1.0; }
+    if (v < 0.0) { ret 0.0; }
+    ret v;
+}
+
+rec WorkerArgs {
+    tid:   i32;
+    row_r: *f64;
+    row_g: *f64;
+    row_b: *f64;
+}
+
+fun worker(arg: *u8) {
+    val w:      *WorkerArgs = arg::*WorkerArgs;
+    val cam:    Vec3        = Vec3{x: 0.0, y: 0.35, z: 1.2};
+    val inv_aa: f64         = 1.0 / (AA * AA)::f64;
+
+    var y: i32 = w.tid;
+    for (y < HEIGHT) {
+        var rr: f64 = 0.0;
+        var rg: f64 = 0.0;
+        var rb: f64 = 0.0;
+        var x:  i32 = 0;
+        for (x < WIDTH) {
+            var pr: f64 = 0.0;
+            var pg: f64 = 0.0;
+            var pb: f64 = 0.0;
+            var sy: i32 = 0;
+            for (sy < AA) {
+                val v:  f64 = 1.0 - 2.0 * (y::f64 + (sy::f64 + 0.5) / AA::f64) / HEIGHT::f64;
+                var sx: i32 = 0;
+                for (sx < AA) {
+                    val u:  f64  = 2.0 * (x::f64 + (sx::f64 + 0.5) / AA::f64) / WIDTH::f64 - 1.0;
+                    val rd: Vec3 = vnorm(Vec3{x: u, y: v, z: -1.6});
+                    val c:  Vec3 = trace_ray(cam, rd);
+                    pr = pr + clamp01(c.x);
+                    pg = pg + clamp01(c.y);
+                    pb = pb + clamp01(c.z);
+                    sx = sx + 1;
+                }
+                sy = sy + 1;
+            }
+            rr = rr + pr * inv_aa;
+            rg = rg + pg * inv_aa;
+            rb = rb + pb * inv_aa;
+            x  = x + 1;
+        }
+        w.row_r[y::usize] = rr;
+        w.row_g[y::usize] = rg;
+        w.row_b[y::usize] = rb;
+        y = y + THREADS::i32;
+    }
+}
+
+#[symbol("main")]
+fun main(argc: i64, argv: **u8) i64 {
+    var a:    A.Allocator;
+    val made: err[A.Error] = page.make(?a);
+    if (sel made.err) { ret 1; }
+
+    val h:  usize              = HEIGHT::usize;
+    val mr: res[*f64, A.Error] = A.allocate[f64](?a, h);
+    if (sel mr.err) { ret 1; }
+    val rr: *f64 = mr.ok;
+    fin { A.deallocate[f64](?a, rr, h); }
+
+    val mg: res[*f64, A.Error] = A.allocate[f64](?a, h);
+    if (sel mg.err) { ret 1; }
+    val rg: *f64 = mg.ok;
+    fin { A.deallocate[f64](?a, rg, h); }
+
+    val mb: res[*f64, A.Error] = A.allocate[f64](?a, h);
+    if (sel mb.err) { ret 1; }
+    val rb: *f64 = mb.ok;
+    fin { A.deallocate[f64](?a, rb, h); }
+
+    var th:   [16]thread.Thread;
+    var args: [16]WorkerArgs;
+    var t:    usize = 0;
+    for (t < THREADS) {
+        args[t] = WorkerArgs{tid: t::i32, row_r: rr, row_g: rg, row_b: rb};
+        val op: thread.Operation = thread.spawn_with(worker, (?args[t])::*u8, ?th[t]);
+        if (sel op.err) { ret 1; }
+        t = t + 1;
+    }
+    t = 0;
+    for (t < THREADS) {
+        val op: thread.Operation = thread.join(?th[t]);
+        if (sel op.err) { ret 1; }
+        t = t + 1;
+    }
+
+    var sum_r: f64   = 0.0;
+    var sum_g: f64   = 0.0;
+    var sum_b: f64   = 0.0;
+    var y:     usize = 0;
+    for (y < h) {
+        sum_r = sum_r + rr[y];
+        sum_g = sum_g + rg[y];
+        sum_b = sum_b + rb[y];
+        y     = y + 1;
+    }
+
+    val qr: i64 = (sum_r * 100.0 + 0.5)::i64;
+    val qg: i64 = (sum_g * 100.0 + 0.5)::i64;
+    val qb: i64 = (sum_b * 100.0 + 0.5)::i64;
+    print.printlnf("RESULT={}:{}:{}", qr, qg, qb);
+    ret 0;
+}

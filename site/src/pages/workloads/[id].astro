@@ -25,7 +25,7 @@ const pct = (ms: number) => Math.min(100, Math.max(4, (Math.log(ms / fastest + 1
 ---
 <Base
   title={`${workload.id} | langbench.org`}
-  description={`${workload.name} timings across 20 languages on langbench.org.`}
+  description={`${workload.name} timings across ${languages.length} languages on langbench.org.`}
   canonicalPath={`/workloads/${workload.id}/`}
 >
   <main id="main-content" class="page" tabindex="-1">

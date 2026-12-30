@@ -56,6 +56,18 @@ class RunOptions
     @langs.push("php")
     @langs.push("fire")
     @langs.push("koru")
+    @langs.push("nim")
+    @langs.push("lua")
+    @langs.push("ts")
+    @langs.push("fs")
+    @langs.push("hs")
+    @langs.push("kt")
+    @langs.push("swift")
+    @langs.push("dart")
+    @langs.push("cr")
+    @langs.push("ex")
+    @langs.push("dew")
+    @langs.push("mach")
     @targets = Array[String].new()
     @warmup = 1
     @runs = 5
@@ -76,6 +88,8 @@ end
 class DotnetInfo
   found: Bool
   csc_dll: String
+  fsc_dll: String
+  fscore_dll: String
   tfm: String
   fw_ver: String
   refs: Array[String]
@@ -83,6 +97,8 @@ class DotnetInfo
   def initialize()
     @found = false
     @csc_dll = ""
+    @fsc_dll = ""
+    @fscore_dll = ""
     @tfm = "net10.0"
     @fw_ver = "10.0.0"
     @refs = Array[String].new()
@@ -275,7 +291,7 @@ def print_benchmark_list(root_dir: String) -> Void
     i += 1
   end
   puts("\nTotal: #{names.len} benchmarks (ST: 01-15, MT: 16-20)")
-  puts("Languages: c,cpp,zig,rs,d,v,go,cs,scala,h,hv,aln,metl,swt,blood,ocaml,rb,php,fire")
+  puts("Languages: c,cpp,zig,rs,d,v,go,cs,scala,h,hv,aln,metl,swt,blood,ocaml,rb,php,fire,koru,nim,lua,ts,fs,hs,kt,swift,dart,cr,ex,dew,mach")
 end
 
 def cxx_tool(cc: String) -> String
@@ -326,6 +342,30 @@ def lang_tool(lang: String, cc: String) -> String
     return "fire"
   elsif lang == "koru"
     return "koruc"
+  elsif lang == "nim"
+    return "nim"
+  elsif lang == "lua"
+    return "lua"
+  elsif lang == "ts"
+    return "node"
+  elsif lang == "fs"
+    return "dotnet"
+  elsif lang == "hs"
+    return "ghc"
+  elsif lang == "kt"
+    return "kotlinc"
+  elsif lang == "swift"
+    return "swiftc"
+  elsif lang == "dart"
+    return "dart"
+  elsif lang == "cr"
+    return "crystal"
+  elsif lang == "ex"
+    return "elixir"
+  elsif lang == "dew"
+    return "dew"
+  elsif lang == "mach"
+    return "mach"
   end
   ""
 end
@@ -384,6 +424,30 @@ def lang_label(lang: String, cc: String) -> String
     return "Fire (fire)"
   elsif lang == "koru"
     return "Koru (koruc)"
+  elsif lang == "nim"
+    return "Nim (nim)"
+  elsif lang == "lua"
+    return "Lua (lua)"
+  elsif lang == "ts"
+    return "TypeScript (node)"
+  elsif lang == "fs"
+    return "F# (.NET)"
+  elsif lang == "hs"
+    return "Haskell (ghc)"
+  elsif lang == "kt"
+    return "Kotlin (kotlinc)"
+  elsif lang == "swift"
+    return "Swift (swiftc)"
+  elsif lang == "dart"
+    return "Dart (dart)"
+  elsif lang == "cr"
+    return "Crystal (crystal)"
+  elsif lang == "ex"
+    return "Elixir (elixir)"
+  elsif lang == "dew"
+    return "Dewdrop (dew)"
+  elsif lang == "mach"
+    return "Mach (mach)"
   end
   lang
 end
@@ -470,11 +534,19 @@ def find_dotnet_info() -> DotnetInfo
         lev.sort_strings(sdks)
         lev.sort_strings(packs)
         csc_found = ""
+        fsc_found = ""
+        fscore_found = ""
         si: Usize = 0
         while si < sdks.len
           cand = path.join(path.join(path.join(path.join(sdk_dir, sdks[si]), "Roslyn"), "bincore"), "csc.dll")
           if fs.is_file(cand)
             csc_found = cand
+          end
+          fsc_dir = path.join(path.join(sdk_dir, sdks[si]), "FSharp")
+          cand_fsc = path.join(fsc_dir, "fsc.dll")
+          if fs.is_file(cand_fsc)
+            fsc_found = cand_fsc
+            fscore_found = path.join(fsc_dir, "FSharp.Core.dll")
           end
           si += 1
         end
@@ -519,6 +591,8 @@ def find_dotnet_info() -> DotnetInfo
             if info.refs.len > 0
               info.found = true
               info.csc_dll = csc_found
+              info.fsc_dll = fsc_found
+              info.fscore_dll = fscore_found
               info.tfm = tfm_found
               if tfm_found.len > 3
                 info.fw_ver = tfm_found.slice(3, tfm_found.len).to_string + ".0"
@@ -778,14 +852,20 @@ def geomean_f64(ratios: Array[F64]) -> F64
 end
 
 def output_bin_path(lang: String, out_bin: String) -> String
-  if lang == "cs"
+  if lang == "cs" or lang == "fs"
     return "#{out_bin}.dll"
-  elsif lang == "scala"
+  elsif lang == "scala" or lang == "kt"
     return "#{out_bin}.jar"
   elsif lang == "rb"
     return "#{out_bin}.rb"
   elsif lang == "php"
     return "#{out_bin}.php"
+  elsif lang == "lua"
+    return "#{out_bin}.lua"
+  elsif lang == "ts"
+    return "#{out_bin}.ts"
+  elsif lang == "ex"
+    return "#{out_bin}_beam/Elixir.Bench.beam"
   end
   out_bin
 end
@@ -1042,6 +1122,159 @@ def compile_bench_lang_timed(lang: String, cc: String, src: String, out_bin: Str
     prog = "sh"
     argv.push("-c")
     argv.push("cd '#{stage_dir}' && koruc -OReleaseFast bench.kz && cp a.out '#{out_bin}' && chmod +x '#{out_bin}'")
+  elsif lang == "nim"
+    cache_dir = out_bin + "_nimcache"
+    _ = fs.mkdir_all(cache_dir)
+    argv.push("c")
+    argv.push("-d:release")
+    argv.push("--hints:off")
+    argv.push("--warnings:off")
+    argv.push("--threads:on")
+    argv.push("--nimcache:#{cache_dir}")
+    argv.push("-o:#{out_bin}")
+    argv.push(src)
+  elsif lang == "lua"
+    content_opt = fs.read_file(src)
+    if content_opt == nil
+      process.eputs("  [lua] cannot read #{src}")
+      return false
+    end
+    staged_lua = "#{out_bin}.lua"
+    _ = fs.write_file(staged_lua, content_opt)
+    prog = "luac"
+    argv.push("-p")
+    argv.push(staged_lua)
+  elsif lang == "ts"
+    content_opt = fs.read_file(src)
+    if content_opt == nil
+      process.eputs("  [ts] cannot read #{src}")
+      return false
+    end
+    staged_ts = "#{out_bin}.ts"
+    _ = fs.write_file(staged_ts, content_opt)
+    argv.push("-e")
+    argv.push("import('node:fs').then(f=>import('node:module').then(m=>m.stripTypeScriptTypes(f.readFileSync(process.argv[1],'utf8'))))")
+    argv.push(staged_ts)
+  elsif lang == "fs"
+    if !dn.found or dn.fsc_dll.len == 0
+      process.eputs("  [fs] dotnet F# fsc.dll or Microsoft.NETCore.App.Ref not found")
+      return false
+    end
+    _ = env.set("DOTNET_CLI_TELEMETRY_OPTOUT", "1")
+    _ = env.set("DOTNET_SKIP_FIRST_TIME_EXPERIENCE", "1")
+    dll_path = "#{out_bin}.dll"
+    rc_path = "#{out_bin}.runtimeconfig.json"
+    rc_json = "{\"runtimeOptions\":{\"tfm\":\"#{dn.tfm}\",\"framework\":{\"name\":\"Microsoft.NETCore.App\",\"version\":\"#{dn.fw_ver}\"}}}"
+    _ = fs.write_file(rc_path, rc_json)
+    fsc_core_dst = path.join(path.dirname(out_bin), "FSharp.Core.dll")
+    if !fs.is_file(fsc_core_dst) and fs.is_file(dn.fscore_dll)
+      _ = process.capture("cp", [dn.fscore_dll, fsc_core_dst])
+    end
+    argv.push(dn.fsc_dll)
+    argv.push("--nologo")
+    argv.push("--optimize+")
+    argv.push("--target:exe")
+    argv.push("--targetprofile:netcore")
+    argv.push("--out:#{dll_path}")
+    argv.push("-r:#{dn.fscore_dll}")
+    argv.push("--noframework")
+    ri: Usize = 0
+    while ri < dn.refs.len
+      argv.push("-r:#{dn.refs[ri]}")
+      ri += 1
+    end
+    argv.push(src)
+  elsif lang == "hs"
+    odir = out_bin + "_hscache"
+    _ = fs.mkdir_all(odir)
+    argv.push("-O2")
+    argv.push("-threaded")
+    argv.push("-rtsopts")
+    argv.push("-outputdir")
+    argv.push(odir)
+    argv.push(src)
+    argv.push("-o")
+    argv.push(out_bin)
+  elsif lang == "kt"
+    argv.push(src)
+    argv.push("-include-runtime")
+    argv.push("-d")
+    argv.push("#{out_bin}.jar")
+  elsif lang == "swift"
+    argv.push("-O")
+    argv.push(src)
+    argv.push("-o")
+    argv.push(out_bin)
+  elsif lang == "dart"
+    argv.push("compile")
+    argv.push("exe")
+    argv.push(src)
+    argv.push("-o")
+    argv.push(out_bin)
+  elsif lang == "cr"
+    argv.push("build")
+    argv.push("--release")
+    argv.push("--no-debug")
+    argv.push(src)
+    argv.push("-o")
+    argv.push(out_bin)
+  elsif lang == "ex"
+    beam_dir = out_bin + "_beam"
+    _ = fs.mkdir_all(beam_dir)
+    prog = "elixirc"
+    argv.push("--ignore-module-conflict")
+    argv.push("-o")
+    argv.push(beam_dir)
+    argv.push(src)
+  elsif lang == "dew"
+    argv.push("build")
+    argv.push("--opt")
+    argv.push("release")
+    argv.push("-o")
+    argv.push(out_bin)
+    argv.push(src)
+  elsif lang == "mach"
+    stage_dir = out_bin + "_mach_pkg"
+    _ = fs.mkdir_all(stage_dir)
+    content_opt = fs.read_file(src)
+    if content_opt == nil
+      process.eputs("  [mach] cannot read #{src}")
+      return false
+    end
+    _ = fs.write_file(path.join(stage_dir, "bench.mach"), content_opt)
+    std_dir = ""
+    env_std = env.get("MACH_STD_DIR")
+    if env_std != nil and env_std.len > 0 and fs.is_dir(env_std)
+      std_dir = env_std
+    else
+      m_opt = process.look_path("mach")
+      if m_opt != nil
+        match fs.realpath(m_opt)
+        when .ok(rp)
+          cand = path.join(path.join(path.dirname(rp), "std"), "src")
+          if fs.is_dir(cand)
+            std_dir = cand
+          end
+        when .err(_)
+        end
+      end
+      if std_dir.len == 0
+        h_opt = env.home_dir()
+        if h_opt != nil and h_opt.len > 0
+          cand2 = path.join(path.join(path.join(path.join(path.join(h_opt, ".local"), "opt"), "mach"), "std"), "src")
+          if fs.is_dir(cand2)
+            std_dir = cand2
+          end
+        end
+      end
+    end
+    std_flag = ""
+    if std_dir.len > 0
+      std_flag = "--source 'std=#{std_dir}' "
+    end
+    prog = "sh"
+    argv.push("-c")
+    argv.push("cd '#{stage_dir}' && mach build -O --no-debug #{std_flag}-o bench_out bench.mach && cp bench_out '#{out_bin}' && chmod +x '#{out_bin}'")
   else
     process.eputs("  [#{lang}] unsupported language")
     return false
@@ -1086,9 +1319,33 @@ end
 def exec_bench_lang(lang: String, out_bin: String, sc: ScalaInfo, rb_yjit: Bool) -> RunSample
   prog = out_bin
   argv = Array[String].new()
-  if lang == "cs"
+  if lang == "cs" or lang == "fs"
     prog = "dotnet"
     argv.push("#{out_bin}.dll")
+  elsif lang == "lua"
+    prog = "lua"
+    argv.push("#{out_bin}.lua")
+  elsif lang == "ts"
+    prog = "node"
+    argv.push("#{out_bin}.ts")
+  elsif lang == "hs"
+    if str.contains(out_bin, "_mt_")
+      argv.push("+RTS")
+      argv.push("-N16")
+      argv.push("-RTS")
+    end
+  elsif lang == "kt"
+    prog = "java"
+    argv.push("-jar")
+    argv.push("#{out_bin}.jar")
+  elsif lang == "cr"
+    _ = env.set("CRYSTAL_WORKERS", "16")
+  elsif lang == "ex"
+    prog = "elixir"
+    argv.push("-pa")
+    argv.push("#{out_bin}_beam")
+    argv.push("-e")
+    argv.push("Bench.main()")
   elsif lang == "scala"
     if sc.found
       prog = "java"
@@ -1963,8 +2220,10 @@ def run_benchmarks(opts: RunOptions) -> I32
     ver_arg = "--version"
     if lang == "v" or lang == "go" or lang == "zig"
       ver_arg = "version"
-    elsif lang == "scala" or lang == "ocaml"
+    elsif lang == "scala" or lang == "ocaml" or lang == "kt"
       ver_arg = "-version"
+    elsif lang == "lua" or lang == "ts"
+      ver_arg = "-v"
     elsif lang == "aln"
       ver_arg = "--help"
     end
@@ -1978,6 +2237,13 @@ def run_benchmarks(opts: RunOptions) -> I32
           ver = str.trim(vlines[0])
         end
       when .err(_)
+      end
+    elsif lang == "ex"
+      match process.capture(tool, ["-e", "IO.puts(\"Elixir \#{System.version()} (OTP \#{System.otp_release()})\")"])
+      when .ok(vout)
+        ver = str.trim(vout.stdout)
+      when .err(_)
+        ver = "unavailable"
       end
     elsif lang != "metl"
       ver = detect_version(tool, ver_arg)

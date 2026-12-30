@@ -48,11 +48,11 @@ reports also record the timed execution order. Raw samples are preserved.
 ## C-Controlled Ranking & 3-Pass Protocol (`langbench.org`)
 
 Official rankings published on [langbench.org](https://langbench.org) are
-tested on an **AMD Ryzen 9 7950X on Linux (`x86_64`)** across all 20 ranked
+tested on an **AMD Ryzen 9 7950X on Linux (`x86_64`)** across all 32 ranked
 languages and all 20 workloads using 3 full independent interleaved passes:
 
 - **Cold interleaved runs:** 3 passes × (`1` warmup + `3` timed runs) = `9` timed
-  samples per `(language, workload)` cell (`3,600` total timed cold samples).
+  samples per `(language, workload)` cell (`5,760` total timed cold samples).
 - **Steady-state runs (`--steady`, separate table):** 3 passes × (`2` warmups +
   `5` timed iterations) = `15` timed samples per cell for C, H, HV, and Alien
   (`1,200` total steady samples). Steady-state timings are never mixed into
@@ -73,6 +73,10 @@ languages and all 20 workloads using 3 full independent interleaved passes:
   `[min–max]` spread relative to the active control.
 - **Strict equal coverage:** Only languages passing `20/20` exact `RESULT=`
   checksum parity are ranked.
+- **Active maintenance requirement:** Every ranked language must run an
+  up-to-date stable toolchain and remain under active development. Languages
+  that stop receiving updates or go **3 months** without upstream updates are
+  automatically removed from the benchmarks.
 
 ## Comparable coverage and interpretation
 
@@ -147,8 +151,8 @@ better**:
   the timing suite (including `hlc -O3 --no-gc` for H) and must print the exact
   `RESULT=` line from `benchmarks/expected.json` on every measured run.
 - **Interleaved sampling:** Each `(language, workload)` cell takes the median
-  Peak RSS across 3 interleaved runs (`1,200` total Peak RSS observations across
-  20 languages × 20 workloads).
+  Peak RSS across 3 interleaved runs (`1,920` total Peak RSS observations across
+  32 languages × 20 workloads).
 - **C-controlled ratio (lower is better):** `C (gcc -O3)` is anchored at `1.000x`
   (`Score 100.0`) on every workload. For each language `L` and workload `w`,
   `mem_ratio(L, w) = median_rss_kib(L, w) / median_rss_kib(C, w)`, combined via

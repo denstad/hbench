@@ -1,0 +1,369 @@
+extern "rt" {
+    fn sys5(nr: I64, a1: U64, a2: U64, a3: U64, a4: U64, a5: U64) -> I64 = "dd_os_linux_syscall5"
+    fn thread_start(stack_top: USize, fn_ptr: USize, arg: USize, tid_ptr: USize, tls_ptr: USize) -> I64 = "dd_os_linux_thread_start"
+    fn os_reserve(count: U64, code: Bool) -> USize = "dd_os_reserve"
+    fn os_commit(base: USize, count: U64) -> Bool = "dd_os_commit"
+    fn os_release(base: USize, count: U64) -> Bool = "dd_os_release"
+}
+
+const WIDTH: U32 = 1024u32
+const HEIGHT: U32 = 1024u32
+const AA: U32 = 4u32
+const THREADS: USize = 16usize
+
+const SPH_CX: [F64; 6] = [0.0, -2.1, 2.0, -0.8, 1.1, -1.2]
+const SPH_CY: [F64; 6] = [0.0, -0.2, 0.1, 1.2, -0.4, -0.55]
+const SPH_CZ: [F64; 6] = [-4.5, -5.2, -5.0, -6.2, -3.2, -3.4]
+const SPH_R:  [F64; 6] = [1.0, 0.8, 0.9, 0.7, 0.45, 0.35]
+const SPH_CR: [F64; 6] = [0.90, 0.20, 0.20, 0.95, 0.85, 0.25]
+const SPH_CG: [F64; 6] = [0.25, 0.85, 0.45, 0.85, 0.30, 0.90]
+const SPH_CB: [F64; 6] = [0.20, 0.30, 0.95, 0.20, 0.90, 0.90]
+const SPH_RF: [F64; 6] = [0.35, 0.25, 0.45, 0.30, 0.50, 0.40]
+
+static mut G_ROW_R: USize = 0usize
+static mut G_ROW_G: USize = 0usize
+static mut G_ROW_B: USize = 0usize
+
+fn alloc_zeroed(bytes: USize) -> USize {
+    let n = u64_from_usize(bytes);
+    let p = os_reserve(n, false);
+    if p != 0usize {
+        let _ = os_commit(p, n);
+    }
+    p
+}
+
+fn spawn_thread(f: fn(USize) -> USize, arg: USize) -> USize {
+    let total: USize = 1048576usize;
+    let ctx_bytes: USize = 2097152usize;
+    let base = alloc_zeroed(total);
+    let ctx = alloc_zeroed(ctx_bytes);
+    let tls = base + total - 4096usize;
+    let stack_top = tls - 16usize;
+    unsafe {
+        raw_write::<USize>(ctx + 48usize, tls);
+        raw_write::<USize>(tls, tls);
+        raw_write::<USize>(tls + 8usize, ctx);
+        raw_write::<U32>(tls + 32usize, 1u32);
+        raw_write::<USize>(tls + 40usize, base);
+        raw_write::<USize>(tls + 48usize, total);
+        raw_write::<USize>(tls + 56usize, ctx);
+        raw_write::<USize>(tls + 64usize, ctx_bytes);
+    }
+    let _ = thread_start(stack_top, fn_ptr_address(f), arg, tls + 32usize, tls);
+    tls
+}
+
+fn join_thread(tls: USize) -> Unit {
+    let tid_addr = tls + 32usize;
+    var tid = unsafe { atomic_load::<U32>(tid_addr, 1u32) };
+    while tid != 0u32 {
+        let _ = sys5(202i64, u64_from_usize(tid_addr), 0u64, u64_from_u32(tid), 0u64, 0u64);
+        tid = unsafe { atomic_load::<U32>(tid_addr, 1u32) };
+    }
+    let base = unsafe { raw_read::<USize>(tls + 40usize) };
+    let total = unsafe { raw_read::<USize>(tls + 48usize) };
+    let ctx = unsafe { raw_read::<USize>(tls + 56usize) };
+    let ctx_bytes = unsafe { raw_read::<USize>(tls + 64usize) };
+    let _ = os_release(ctx, u64_from_usize(ctx_bytes));
+    let _ = os_release(base, u64_from_usize(total));
+}
+
+fn floor_to_i32(x: F64) -> I32 {
+    let f = f64_floor(x);
+    if f < 0.0 {
+        0i32 - reinterpret::<I32>(u32_low(f64_trunc_u64(0.0 - f)))
+    } else {
+        reinterpret::<I32>(u32_low(f64_trunc_u64(f)))
+    }
+}
+
+fn in_shadow(
+    px: F64, py: F64, pz: F64,
+    lx: F64, ly: F64, lz: F64,
+    max_d: F64
+) -> Bool {
+    var i: U32 = 0u32;
+    while i < 6u32 {
+        let ocx = px - SPH_CX[i];
+        let ocy = py - SPH_CY[i];
+        let ocz = pz - SPH_CZ[i];
+        let rad = SPH_R[i];
+        let b = ocx * lx + ocy * ly + ocz * lz;
+        let c = (ocx * ocx + ocy * ocy + ocz * ocz) - rad * rad;
+        let disc = b * b - c;
+        if disc > 0.0 {
+            let s = f64_sqrt(disc);
+            let t = (0.0 - b) - s;
+            if t > 1e-4 && t < max_d { return true; }
+        }
+        i = i + 1u32;
+    }
+    false
+}
+
+fn trace_ray(
+    rox_in: F64, roy_in: F64, roz_in: F64,
+    rdx_in: F64, rdy_in: F64, rdz_in: F64,
+    out_rgb: USize
+) -> Unit {
+    var rox = rox_in;
+    var roy = roy_in;
+    var roz = roz_in;
+    var rdx = rdx_in;
+    var rdy = rdy_in;
+    var rdz = rdz_in;
+    var ar = 0.0;
+    var ag = 0.0;
+    var ab = 0.0;
+    var weight = 1.0;
+
+    var bounce: U32 = 0u32;
+    while bounce < 4u32 {
+        var best_t = 1e30;
+        var hit = false;
+        var nx = 0.0;
+        var ny = 0.0;
+        var nz = 0.0;
+        var cr = 0.0;
+        var cg = 0.0;
+        var cb = 0.0;
+        var refl = 0.0;
+
+        var i: U32 = 0u32;
+        while i < 6u32 {
+            let ocx = rox - SPH_CX[i];
+            let ocy = roy - SPH_CY[i];
+            let ocz = roz - SPH_CZ[i];
+            let rad = SPH_R[i];
+            let b = ocx * rdx + ocy * rdy + ocz * rdz;
+            let c = (ocx * ocx + ocy * ocy + ocz * ocz) - rad * rad;
+            let disc = b * b - c;
+            if disc > 0.0 {
+                let s = f64_sqrt(disc);
+                var t = (0.0 - b) - s;
+                if t < 1e-4 { t = (0.0 - b) + s; }
+                if t > 1e-4 && t < best_t {
+                    best_t = t;
+                    let inv_r = 1.0 / rad;
+                    nx = ((rox + rdx * t) - SPH_CX[i]) * inv_r;
+                    ny = ((roy + rdy * t) - SPH_CY[i]) * inv_r;
+                    nz = ((roz + rdz * t) - SPH_CZ[i]) * inv_r;
+                    cr = SPH_CR[i];
+                    cg = SPH_CG[i];
+                    cb = SPH_CB[i];
+                    refl = SPH_RF[i];
+                    hit = true;
+                }
+            }
+            i = i + 1u32;
+        }
+
+        if rdy < -1e-6 || rdy > 1e-6 {
+            let t = (-1.0 - roy) / rdy;
+            if t > 1e-4 && t < best_t {
+                best_t = t;
+                let fpx = rox + rdx * t;
+                let fpz = roz + rdz * t;
+                let cx = floor_to_i32(fpx * 1.5);
+                let cz = floor_to_i32(fpz * 1.5);
+                let chk = (cx + cz) & 1i32;
+                nx = 0.0;
+                ny = 1.0;
+                nz = 0.0;
+                if chk != 0i32 {
+                    cr = 0.85;
+                    cg = 0.85;
+                    cb = 0.85;
+                } else {
+                    cr = 0.20;
+                    cg = 0.22;
+                    cb = 0.26;
+                }
+                refl = 0.20;
+                hit = true;
+            }
+        }
+
+        if !hit {
+            let sky = 0.5 * (rdy + 1.0);
+            ar = ar + (0.15 + 0.35 * sky) * weight;
+            ag = ag + (0.25 + 0.45 * sky) * weight;
+            ab = ab + (0.45 + 0.50 * sky) * weight;
+            break;
+        }
+
+        let px = rox + rdx * best_t;
+        let py = roy + rdy * best_t;
+        let pz = roz + rdz * best_t;
+
+        let tolx = 4.0 - px;
+        let toly = 6.0 - py;
+        let tolz = -1.0 - pz;
+        let ldist = f64_sqrt(tolx * tolx + toly * toly + tolz * tolz);
+        let inv_ld = 1.0 / ldist;
+        let ldx = tolx * inv_ld;
+        let ldy = toly * inv_ld;
+        let ldz = tolz * inv_ld;
+
+        var diff = 0.0;
+        var spec = 0.0;
+        if !in_shadow(px + nx * 1e-4, py + ny * 1e-4, pz + nz * 1e-4, ldx, ldy, ldz, ldist) {
+            let ndl = nx * ldx + ny * ldy + nz * ldz;
+            if ndl > 0.0 {
+                diff = ndl;
+                let hx = ldx - rdx;
+                let hy = ldy - rdy;
+                let hz = ldz - rdz;
+                let hinv = 1.0 / f64_sqrt(hx * hx + hy * hy + hz * hz);
+                let ndh = nx * (hx * hinv) + ny * (hy * hinv) + nz * (hz * hinv);
+                if ndh > 0.0 {
+                    let p2 = ndh * ndh;
+                    let p4 = p2 * p2;
+                    let p8 = p4 * p4;
+                    let p16 = p8 * p8;
+                    spec = p16 * p16 * 0.6;
+                }
+            }
+        }
+
+        let shade = 0.14 + 0.86 * diff;
+        let scale = weight * (1.0 - refl);
+        ar = ar + (cr * shade + spec) * scale;
+        ag = ag + (cg * shade + spec) * scale;
+        ab = ab + (cb * shade + spec) * scale;
+
+        weight = weight * refl;
+        if weight < 0.01 { break; }
+
+        let rdn = rdx * nx + rdy * ny + rdz * nz;
+        let rx = rdx - nx * (2.0 * rdn);
+        let ry = rdy - ny * (2.0 * rdn);
+        let rz = rdz - nz * (2.0 * rdn);
+        let rinv = 1.0 / f64_sqrt(rx * rx + ry * ry + rz * rz);
+        rdx = rx * rinv;
+        rdy = ry * rinv;
+        rdz = rz * rinv;
+        rox = px + nx * 1e-4;
+        roy = py + ny * 1e-4;
+        roz = pz + nz * 1e-4;
+
+        bounce = bounce + 1u32;
+    }
+
+    unsafe {
+        raw_write::<F64>(out_rgb + 0usize, ar);
+        raw_write::<F64>(out_rgb + 8usize, ag);
+        raw_write::<F64>(out_rgb + 16usize, ab);
+    }
+}
+
+fn worker(tid: USize) -> USize {
+    let row_r = unsafe { raw_read::<USize>(addr_of_mut(G_ROW_R)) };
+    let row_g = unsafe { raw_read::<USize>(addr_of_mut(G_ROW_G)) };
+    let row_b = unsafe { raw_read::<USize>(addr_of_mut(G_ROW_B)) };
+    let inv_aa = 1.0 / 16.0;
+    var rgb_arr: [F64; 3] = zeroed;
+    let rgb = addr_of_mut(rgb_arr);
+
+    var y = u32_from_usize_trunc(tid);
+    while y < HEIGHT {
+        var rr = 0.0;
+        var rg = 0.0;
+        var rb = 0.0;
+        var x: U32 = 0u32;
+        while x < WIDTH {
+            var pr = 0.0;
+            var pg = 0.0;
+            var pb = 0.0;
+            var sy: U32 = 0u32;
+            while sy < AA {
+                let v = 1.0 - 2.0 * (f64_from_u32(y) + (f64_from_u32(sy) + 0.5) / 4.0) / 1024.0;
+                var sx: U32 = 0u32;
+                while sx < AA {
+                    let u = 2.0 * (f64_from_u32(x) + (f64_from_u32(sx) + 0.5) / 4.0) / 1024.0 - 1.0;
+                    let inv = 1.0 / f64_sqrt(u * u + v * v + 2.56);
+                    trace_ray(0.0, 0.35, 1.2, u * inv, v * inv, -1.6 * inv, rgb);
+                    let cx = unsafe { raw_read::<F64>(rgb + 0usize) };
+                    let cy = unsafe { raw_read::<F64>(rgb + 8usize) };
+                    let cz = unsafe { raw_read::<F64>(rgb + 16usize) };
+                    pr = pr + (if cx > 1.0 { 1.0 } else if cx < 0.0 { 0.0 } else { cx });
+                    pg = pg + (if cy > 1.0 { 1.0 } else if cy < 0.0 { 0.0 } else { cy });
+                    pb = pb + (if cz > 1.0 { 1.0 } else if cz < 0.0 { 0.0 } else { cz });
+                    sx = sx + 1u32;
+                }
+                sy = sy + 1u32;
+            }
+            rr = rr + pr * inv_aa;
+            rg = rg + pg * inv_aa;
+            rb = rb + pb * inv_aa;
+            x = x + 1u32;
+        }
+        let off = usize_from_u32(y) * 8usize;
+        unsafe {
+            raw_write::<F64>(row_r + off, rr);
+            raw_write::<F64>(row_g + off, rg);
+            raw_write::<F64>(row_b + off, rb);
+        }
+        y = y + 16u32;
+    }
+    0usize
+}
+
+pub fn main() -> I32 {
+    let bytes: USize = usize_from_u32(HEIGHT) * 8usize;
+    let rr = alloc_zeroed(bytes);
+    let rg = alloc_zeroed(bytes);
+    let rb = alloc_zeroed(bytes);
+    if rr == 0usize || rg == 0usize || rb == 0usize { return 1i32; }
+
+    unsafe {
+        raw_write::<USize>(addr_of_mut(G_ROW_R), rr);
+        raw_write::<USize>(addr_of_mut(G_ROW_G), rg);
+        raw_write::<USize>(addr_of_mut(G_ROW_B), rb);
+    }
+
+    var th_arr: [USize; 16] = zeroed;
+    let th = addr_of_mut(th_arr);
+    var t: USize = 0usize;
+    while t < THREADS {
+        unsafe { raw_write::<USize>(th + t * 8usize, spawn_thread(worker, t)); }
+        t = t + 1usize;
+    }
+    t = 0usize;
+    while t < THREADS {
+        join_thread(unsafe { raw_read::<USize>(th + t * 8usize) });
+        t = t + 1usize;
+    }
+
+    var sum_r = 0.0;
+    var sum_g = 0.0;
+    var sum_b = 0.0;
+    var y: USize = 0usize;
+    while y < usize_from_u32(HEIGHT) {
+        let off = y * 8usize;
+        sum_r = sum_r + unsafe { raw_read::<F64>(rr + off) };
+        sum_g = sum_g + unsafe { raw_read::<F64>(rg + off) };
+        sum_b = sum_b + unsafe { raw_read::<F64>(rb + off) };
+        y = y + 1usize;
+    }
+
+    let _ = os_release(rr, u64_from_usize(bytes));
+    let _ = os_release(rg, u64_from_usize(bytes));
+    let _ = os_release(rb, u64_from_usize(bytes));
+
+    let qr = f64_trunc_u64(sum_r * 100.0 + 0.5);
+    let qg = f64_trunc_u64(sum_g * 100.0 + 0.5);
+    let qb = f64_trunc_u64(sum_b * 100.0 + 0.5);
+
+    let w = Writer::stdout();
+    let _ = w.write_str("RESULT=");
+    let _ = w.write_dec_u64(qr);
+    let _ = w.write_byte(b':');
+    let _ = w.write_dec_u64(qg);
+    let _ = w.write_byte(b':');
+    let _ = w.write_dec_u64(qb);
+    let _ = w.write_byte(b'\n');
+    let _ = w.flush();
+    0i32
+}

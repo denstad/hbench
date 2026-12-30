@@ -3,7 +3,7 @@ import Base from "../layouts/Base.astro";
 import LangIcon from "../components/LangIcon.astro";
 import data from "../data/benchmarks.json";
 
-const { languages, workloads, run, caveats, steady, site } = data;
+const { languages, workloads, run, caveats, steady, memory, site } = data;
 ---
 <Base
   title="Methodology | langbench.org"
@@ -76,7 +76,8 @@ const { languages, workloads, run, caveats, steady, site } = data;
         <li><strong>C as the fixed control:</strong> C (<code>gcc -O3 -std=c11 -pthread -lm</code>) is anchored at <code>1.000x</code> (Score <code>100.0</code>) on every workload and every pass. Because geometric mean of normalized ratios is scale-invariant, switching the baseline language multiplies every ratio by a constant and never changes relative order.</li>
         <li><strong>Strict equal weight (All 20):</strong> Each of the 20 workloads contributes an exact 5% share, regardless of whether a benchmark runs in 10 ms or 800 ms. Long workloads cannot drown out short workloads.</li>
         <li><strong>Strict equal coverage:</strong> A language only gets ranked if it completes <code>20/20</code> workloads with exact <code>RESULT=</code> checksum parity against <code>benchmarks/expected.json</code>. Partial ports stay unranked so they cannot skew shared averages.</li>
-        <li><strong>Three passes, interleaved order:</strong> All 20 languages run together in round-robin interleaved order across 3 independent passes (9 cold timed samples per cell). Interleaving spreads thermal drift and OS background noise evenly across languages.</li>
+        <li><strong>Active development &amp; up-to-date toolchains:</strong> Every language runs its current stable release and must remain actively maintained. Languages that stop receiving updates or go <strong>3 months</strong> without upstream updates are automatically removed from the benchmarks.</li>
+        <li><strong>Three passes, interleaved order:</strong> All {languages.length} languages run together in round-robin interleaved order across 3 independent passes (9 cold timed samples per cell). Interleaving spreads thermal drift and OS background noise evenly across languages.</li>
         <li><strong>Multiple transparent views:</strong> Use <code>Compute 18</code> to exclude <code>08_binary_trees</code> and <code>20_mt_binary_trees</code> (which compare different memory models), or <code>Balanced 50/50</code> to weight single-threaded (15) and multi-threaded (5) equally.</li>
         <li><strong>Noise band disclosure:</strong> Each language's 3-pass <code>[min–max]</code> spread is shown directly on the rankings page. Gaps smaller than ~1–2% fall inside normal run-to-run variance.</li>
       </ul>
@@ -155,7 +156,7 @@ const { languages, workloads, run, caveats, steady, site } = data;
       </div>
 
       <ul class="caveats-list" style="margin-block-start:18px">
-        <li><strong>Exact kernel Peak RSS:</strong> Launched through a minimal native <code>vfork()</code> + <code>execvp()</code> + <code>wait4()</code> probe (preventing Python <code>fork()</code> <code>hiwater_rss</code> inheritance) and measured via kernel <code>ru_maxrss</code> (in KiB on Linux) across 3 interleaved runs per cell (1,200 Peak RSS samples total).</li>
+        <li><strong>Exact kernel Peak RSS:</strong> Launched through a minimal native <code>vfork()</code> + <code>execvp()</code> + <code>wait4()</code> probe (preventing Python <code>fork()</code> <code>hiwater_rss</code> inheritance) and measured via kernel <code>ru_maxrss</code> (in KiB on Linux) across {memory?.runs_per_cell ?? 3} interleaved runs per cell ({(memory?.total_samples ?? languages.length * workloads.length * 3).toLocaleString()} Peak RSS samples total).</li>
         <li><strong>Identical binaries &amp; parity:</strong> Every language uses the exact same release flags and binaries as the timing suite (including <code>hlc -O3 --no-gc</code> for H) and must match <code>benchmarks/expected.json</code> on every measured run.</li>
         <li><strong>Transparent scope views:</strong> <a href="/memory/">Memory rankings</a> can be filtered across <code>All 20</code>, <code>Small Baseline</code> (exposing runtime/VM base overhead), <code>Heavy Memory</code> (large buffers, hash tables, graphs, and heap churn), <code>ST (15)</code>, and <code>MT (5)</code>.</li>
         <li><strong>Process-tree caveat:</strong> On Linux, <code>wait4()</code> <code>ru_maxrss</code> reports the maximum resident set size of the process and any waited child processes (such as HV's Broker/Target pair or Ruby's forked workers), not the sum of concurrent children.</li>

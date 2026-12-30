@@ -8,15 +8,15 @@ const maxLog = Math.max(...languages.map((l) => Math.log(Math.max(l.geomean_vs_c
 const barPct = (ratio: number) => Math.min(100, Math.max(4, (Math.log(Math.max(ratio, 0.1) + 1) / maxLog) * 100));
 ---
 <Base
-  title="langbench.org | Language Rankings"
-  description="Cross-language benchmark rankings across 20 languages and 20 workloads with C (gcc -O3) as the 1.000x control."
+  title="langbench.org | Speed Rankings"
+  description={`Cross-language execution speed rankings across ${languages.length} languages and ${workloads.length} workloads with C (gcc -O3) as the 1.000x control.`}
   canonicalPath="/"
 >
   <main id="top" class="page">
     <section class="hero" aria-labelledby="main-content">
       <div class="hero-top">
         <div>
-          <h1 id="main-content" tabindex="-1">Language Rankings</h1>
+          <h1 id="main-content" tabindex="-1">Speed Rankings</h1>
           <p class="hero-sub">
             {languages.length} programming languages tested on an <strong>AMD Ryzen 9 7950X on Linux (x86_64)</strong> across {workloads.length} workloads, with <strong id="hero-control-label">{run.control_label}</strong> anchored at <code>1.000x</code> (<code>100.0</code>).
           </p>
@@ -255,20 +255,20 @@ const barPct = (ratio: number) => Math.min(100, Math.max(4, (Math.log(Math.max(r
       for (const row of tbody.rows) rowsByIdx.set(Number(row.dataset.langIdx), row);
 
       ex.lb_init(nL, nW);
-      const mat = new Float64Array(mem.buffer, ex.lb_matrix_ptr(), 1024);
-      const passMat = new Float64Array(mem.buffer, ex.lb_pass_matrix_ptr(), 3072);
-      const cmp = new Float64Array(mem.buffer, ex.lb_compile_ptr(), 32);
-      const sz = new Float64Array(mem.buffer, ex.lb_size_ptr(), 32);
+      const mat = new Float64Array(mem.buffer, ex.lb_matrix_ptr(), 2048);
+      const passMat = new Float64Array(mem.buffer, ex.lb_pass_matrix_ptr(), 6144);
+      const cmp = new Float64Array(mem.buffer, ex.lb_compile_ptr(), 64);
+      const sz = new Float64Array(mem.buffer, ex.lb_size_ptr(), 64);
       const fast = new Int32Array(mem.buffer, ex.lb_fastest_ptr(), 32);
       data.languages.forEach((l, i) => { cmp[i] = l.median_compile_ms; sz[i] = l.median_size_kib; });
       data.workloads.forEach((w, wi) => {
         fast[wi] = langIdxById[w.fastest_lang_id];
         data.languages.forEach((l, li) => {
-          mat[wi * 32 + li] = data.matrix_ms[w.id][l.id];
+          mat[wi * 64 + li] = data.matrix_ms[w.id][l.id];
           const pm = data.pass_medians_ms?.[w.id]?.[l.id];
           if (pm) {
             for (let p = 0; p < 3; p++) {
-              passMat[p * 1024 + wi * 32 + li] = pm[p] ?? 0;
+              passMat[p * 2048 + wi * 64 + li] = pm[p] ?? 0;
             }
           }
         });

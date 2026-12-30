@@ -1,0 +1,165 @@
+extern "rt" {
+    fn os_reserve(count: U64, code: Bool) -> USize = "dd_os_reserve"
+    fn os_commit(base: USize, count: U64) -> Bool = "dd_os_commit"
+    fn os_release(base: USize, count: U64) -> Bool = "dd_os_release"
+}
+
+fn alloc_zeroed(bytes: USize) -> USize {
+    let n = u64_from_usize(bytes);
+    let p = os_reserve(n, false);
+    if p != 0usize {
+        let _ = os_commit(p, n);
+    }
+    p
+}
+
+fn insertion_sort(a: USize, lo: USize, hi: USize) -> Unit {
+    var i = lo + 1usize;
+    while i <= hi {
+        let key = unsafe { raw_read::<U64>(a + i * 8usize) };
+        var j = i;
+        while j > lo {
+            let prev = unsafe { raw_read::<U64>(a + (j - 1usize) * 8usize) };
+            if prev <= key { break; }
+            unsafe { raw_write::<U64>(a + j * 8usize, prev); }
+            j = j - 1usize;
+        }
+        unsafe { raw_write::<U64>(a + j * 8usize, key); }
+        i = i + 1usize;
+    }
+}
+
+fn quicksort(a: USize, n: USize) -> Unit {
+    if n <= 1usize { return; }
+    var stack_lo: [USize; 128] = zeroed;
+    var stack_hi: [USize; 128] = zeroed;
+    let slo = addr_of_mut(stack_lo);
+    let shi = addr_of_mut(stack_hi);
+    var sp: USize = 0usize;
+    unsafe {
+        raw_write::<USize>(slo, 0usize);
+        raw_write::<USize>(shi, n - 1usize);
+    }
+    sp = 1usize;
+
+    while sp > 0usize {
+        sp = sp - 1usize;
+        var lo = unsafe { raw_read::<USize>(slo + sp * 8usize) };
+        var hi = unsafe { raw_read::<USize>(shi + sp * 8usize) };
+
+        while hi > lo {
+            if hi - lo <= 16usize {
+                insertion_sort(a, lo, hi);
+                break;
+            }
+            let mid = lo + ((hi - lo) >> 1usize);
+            var vlo = unsafe { raw_read::<U64>(a + lo * 8usize) };
+            var vmid = unsafe { raw_read::<U64>(a + mid * 8usize) };
+            var vhi = unsafe { raw_read::<U64>(a + hi * 8usize) };
+            if vmid < vlo {
+                let t = vlo; vlo = vmid; vmid = t;
+            }
+            if vhi < vlo {
+                let t = vlo; vlo = vhi; vhi = t;
+            }
+            if vhi < vmid {
+                let t = vmid; vmid = vhi; vhi = t;
+            }
+            unsafe {
+                raw_write::<U64>(a + lo * 8usize, vlo);
+                raw_write::<U64>(a + mid * 8usize, vmid);
+                raw_write::<U64>(a + hi * 8usize, vhi);
+            }
+            let pivot = vmid;
+
+            var i = lo;
+            var j = hi;
+            while true {
+                while unsafe { raw_read::<U64>(a + i * 8usize) } < pivot {
+                    i = i + 1usize;
+                }
+                while unsafe { raw_read::<U64>(a + j * 8usize) } > pivot {
+                    j = j - 1usize;
+                }
+                if i >= j { break; }
+                let ti = unsafe { raw_read::<U64>(a + i * 8usize) };
+                let tj = unsafe { raw_read::<U64>(a + j * 8usize) };
+                unsafe {
+                    raw_write::<U64>(a + i * 8usize, tj);
+                    raw_write::<U64>(a + j * 8usize, ti);
+                }
+                i = i + 1usize;
+                j = j - 1usize;
+            }
+
+            if j - lo < hi - (j + 1usize) {
+                if j + 1usize < hi {
+                    unsafe {
+                        raw_write::<USize>(slo + sp * 8usize, j + 1usize);
+                        raw_write::<USize>(shi + sp * 8usize, hi);
+                    }
+                    sp = sp + 1usize;
+                }
+                hi = j;
+            } else {
+                if lo < j {
+                    unsafe {
+                        raw_write::<USize>(slo + sp * 8usize, lo);
+                        raw_write::<USize>(shi + sp * 8usize, j);
+                    }
+                    sp = sp + 1usize;
+                }
+                lo = j + 1usize;
+            }
+        }
+    }
+}
+
+pub fn main() -> I32 {
+    let n: USize = 2000000usize;
+    let bytes: USize = n * 8usize;
+    let a = alloc_zeroed(bytes);
+    if a == 0usize { return 1i32; }
+
+    var s: U64 = 0x123456789ABCDEF0u64;
+    var i: USize = 0usize;
+    while i < n {
+        s = s + 0x9E3779B97F4A7C15u64;
+        var z = s;
+        z = (z ^ (z >> 30u64)) * 0xBF58476D1CE4E5B9u64;
+        z = (z ^ (z >> 27u64)) * 0x94D049BB133111EBu64;
+        unsafe { raw_write::<U64>(a + i * 8usize, z ^ (z >> 31u64)); }
+        i = i + 1usize;
+    }
+
+    quicksort(a, n);
+
+    var ok: U64 = 1u64;
+    i = 1usize;
+    while i < n {
+        if unsafe { raw_read::<U64>(a + (i - 1usize) * 8usize) } > unsafe { raw_read::<U64>(a + i * 8usize) } {
+            ok = 0u64;
+            break;
+        }
+        i = i + 1usize;
+    }
+
+    let first = unsafe { raw_read::<U64>(a) };
+    let mid = unsafe { raw_read::<U64>(a + (n >> 1usize) * 8usize) };
+    let last = unsafe { raw_read::<U64>(a + (n - 1usize) * 8usize) };
+
+    let _ = os_release(a, u64_from_usize(bytes));
+
+    let w = Writer::stdout();
+    let _ = w.write_str("RESULT=");
+    let _ = w.write_dec_u64(ok);
+    let _ = w.write_byte(b':');
+    let _ = w.write_dec_u64(first);
+    let _ = w.write_byte(b':');
+    let _ = w.write_dec_u64(mid);
+    let _ = w.write_byte(b':');
+    let _ = w.write_dec_u64(last);
+    let _ = w.write_byte(b'\n');
+    let _ = w.flush();
+    0i32
+}

@@ -1,0 +1,157 @@
+extern "rt" {
+    fn sys5(nr: I64, a1: U64, a2: U64, a3: U64, a4: U64, a5: U64) -> I64 = "dd_os_linux_syscall5"
+    fn thread_start(stack_top: USize, fn_ptr: USize, arg: USize, tid_ptr: USize, tls_ptr: USize) -> I64 = "dd_os_linux_thread_start"
+    fn os_reserve(count: U64, code: Bool) -> USize = "dd_os_reserve"
+    fn os_commit(base: USize, count: U64) -> Bool = "dd_os_commit"
+    fn os_release(base: USize, count: U64) -> Bool = "dd_os_release"
+}
+
+const WIDTH: USize = 4096usize
+const HEIGHT: USize = 4096usize
+const MAX_ITER: U32 = 256u32
+const THREADS: USize = 16usize
+
+static mut G_IMG: USize = 0usize
+static mut G_INSIDE: [U64; 16] = zeroed
+static mut G_ITERS: [U64; 16] = zeroed
+static mut G_HASH: [U64; 16] = zeroed
+
+fn alloc_zeroed(bytes: USize) -> USize {
+    let n = u64_from_usize(bytes);
+    let p = os_reserve(n, false);
+    if p != 0usize {
+        let _ = os_commit(p, n);
+    }
+    p
+}
+
+fn spawn_thread(f: fn(USize) -> USize, arg: USize) -> USize {
+    let total: USize = 1048576usize;
+    let ctx_bytes: USize = 2097152usize;
+    let base = alloc_zeroed(total);
+    let ctx = alloc_zeroed(ctx_bytes);
+    let tls = base + total - 4096usize;
+    let stack_top = tls - 16usize;
+    unsafe {
+        raw_write::<USize>(ctx + 48usize, tls);
+        raw_write::<USize>(tls, tls);
+        raw_write::<USize>(tls + 8usize, ctx);
+        raw_write::<U32>(tls + 32usize, 1u32);
+        raw_write::<USize>(tls + 40usize, base);
+        raw_write::<USize>(tls + 48usize, total);
+        raw_write::<USize>(tls + 56usize, ctx);
+        raw_write::<USize>(tls + 64usize, ctx_bytes);
+    }
+    let _ = thread_start(stack_top, fn_ptr_address(f), arg, tls + 32usize, tls);
+    tls
+}
+
+fn join_thread(tls: USize) -> Unit {
+    let tid_addr = tls + 32usize;
+    var tid = unsafe { atomic_load::<U32>(tid_addr, 1u32) };
+    while tid != 0u32 {
+        let _ = sys5(202i64, u64_from_usize(tid_addr), 0u64, u64_from_u32(tid), 0u64, 0u64);
+        tid = unsafe { atomic_load::<U32>(tid_addr, 1u32) };
+    }
+    let base = unsafe { raw_read::<USize>(tls + 40usize) };
+    let total = unsafe { raw_read::<USize>(tls + 48usize) };
+    let ctx = unsafe { raw_read::<USize>(tls + 56usize) };
+    let ctx_bytes = unsafe { raw_read::<USize>(tls + 64usize) };
+    let _ = os_release(ctx, u64_from_usize(ctx_bytes));
+    let _ = os_release(base, u64_from_usize(total));
+}
+
+fn worker(tid: USize) -> USize {
+    let img = unsafe { raw_read::<USize>(addr_of_mut(G_IMG)) };
+    let row_bytes: USize = WIDTH >> 3usize;
+    let inv_w = 2.0 / 4096.0;
+    let inv_h = 2.0 / 4096.0;
+    var inside: U64 = 0u64;
+    var total_iters: U64 = 0u64;
+    var xor_hash: U64 = 0u64;
+
+    var y = tid;
+    while y < HEIGHT {
+        let ci = f64_from_u32(u32_from_usize_trunc(y)) * inv_h - 1.0;
+        let row = img + y * row_bytes;
+        var byte_acc: U32 = 0u32;
+        var rh: U64 = 14695981039346656037u64 ^ (u64_from_usize(y + 1usize) * 0x9E3779B97F4A7C15u64);
+        var x: USize = 0usize;
+        while x < WIDTH {
+            let cr = f64_from_u32(u32_from_usize_trunc(x)) * inv_w - 1.5;
+            var zr = 0.0;
+            var zi = 0.0;
+            var iter: U32 = 0u32;
+            while iter < MAX_ITER {
+                let zr2 = zr * zr;
+                let zi2 = zi * zi;
+                if zr2 + zi2 > 4.0 { break; }
+                let t = zr * zi;
+                zi = (t + t) + ci;
+                zr = (zr2 - zi2) + cr;
+                iter = iter + 1u32;
+            }
+            total_iters = total_iters + u64_from_u32(iter);
+            byte_acc = (byte_acc << 1u32) & 255u32;
+            if iter == MAX_ITER {
+                byte_acc = byte_acc | 1u32;
+                inside = inside + 1u64;
+            }
+            if (x & 7usize) == 7usize {
+                unsafe { raw_write::<U8>(row + (x >> 3usize), u8_from_u32_trunc(byte_acc)); }
+                rh = (rh ^ u64_from_u32(byte_acc)) * 1099511628211u64;
+                byte_acc = 0u32;
+            }
+            x = x + 1usize;
+        }
+        xor_hash = xor_hash ^ rh;
+        y = y + THREADS;
+    }
+
+    unsafe {
+        raw_write::<U64>(addr_of_mut(G_INSIDE) + tid * 8usize, inside);
+        raw_write::<U64>(addr_of_mut(G_ITERS) + tid * 8usize, total_iters);
+        raw_write::<U64>(addr_of_mut(G_HASH) + tid * 8usize, xor_hash);
+    }
+    0usize
+}
+
+pub fn main() -> I32 {
+    let total = (WIDTH >> 3usize) * HEIGHT;
+    let img = alloc_zeroed(total);
+    if img == 0usize { return 1i32; }
+    unsafe { raw_write::<USize>(addr_of_mut(G_IMG), img); }
+
+    var th_arr: [USize; 16] = zeroed;
+    let th = addr_of_mut(th_arr);
+    var t: USize = 0usize;
+    while t < THREADS {
+        unsafe { raw_write::<USize>(th + t * 8usize, spawn_thread(worker, t)); }
+        t = t + 1usize;
+    }
+
+    var inside: U64 = 0u64;
+    var iters: U64 = 0u64;
+    var hash: U64 = 0u64;
+    t = 0usize;
+    while t < THREADS {
+        join_thread(unsafe { raw_read::<USize>(th + t * 8usize) });
+        inside = inside + unsafe { raw_read::<U64>(addr_of_mut(G_INSIDE) + t * 8usize) };
+        iters = iters + unsafe { raw_read::<U64>(addr_of_mut(G_ITERS) + t * 8usize) };
+        hash = hash ^ unsafe { raw_read::<U64>(addr_of_mut(G_HASH) + t * 8usize) };
+        t = t + 1usize;
+    }
+
+    let _ = os_release(img, u64_from_usize(total));
+
+    let w = Writer::stdout();
+    let _ = w.write_str("RESULT=");
+    let _ = w.write_dec_u64(inside);
+    let _ = w.write_byte(b':');
+    let _ = w.write_dec_u64(iters);
+    let _ = w.write_byte(b':');
+    let _ = w.write_dec_u64(hash);
+    let _ = w.write_byte(b'\n');
+    let _ = w.flush();
+    0i32
+}

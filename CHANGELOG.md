@@ -4,6 +4,32 @@ All notable changes and recorded benchmark samples for `hbench` are documented i
 
 ## [Unreleased]
 
+## [0.6.2] - 2026-12-30
+
+### Added
+- **12 new languages (32 languages total, 20/20 workloads + conciseness + Peak RSS):** Added full benchmark ports (`benchmarks/*/bench.*`, 240 new files, 640 total), equal-program conciseness ports (`conciseness/01_log_report/prog.*`, 32/32 exact parity with zero anti-golf warnings), official logos (`site/public/logos/*.svg` attributed in `THIRD_PARTY_NOTICES.txt`), and native/Python harness, Levenshtein GUI, and test wiring for:
+  - **Nim** (`Nim 2.4.4`, `nim c -d:release --threads:on`)
+  - **Lua** (`Lua 5.5.1`, reference PUC-Rio interpreter)
+  - **TypeScript** (`Node.js v26.15.1` native type stripping)
+  - **F#** (`.NET 11.0.101`, `fsc.dll --optimize+`)
+  - **Haskell** (`GHC 9.14.2`, `ghc -O2 -threaded -rtsopts`)
+  - **Kotlin** (`kotlinc-jvm 2.5.0`, OpenJDK `25.0.5-1`)
+  - **Swift** (`Swift 6.4.4`, `swiftc -O`)
+  - **Dart** (`Dart SDK 3.14.5`, `dart compile exe`)
+  - **Crystal** (`Crystal 1.22.3`, `crystal build --release --no-debug`)
+  - **Elixir** (`Elixir 1.20.5` on Erlang/OTP `29` JIT)
+  - **Dewdrop** (`dewdrop 0.8.0`, `dew build --opt release`)
+  - **Mach** (`mach 8.27.2` + `std 11.17.0`, `mach build -O --no-debug`)
+- **Full 32-language 3-pass dataset (Build `12-30-26`, `AMD Ryzen 9 7950X`, Linux `x86_64`):** Re-measured all 32 languages across 3 independent interleaved cold passes (`1` warmup + `3` timed runs/pass = `9` timed samples/cell, `5,760` cold samples total; `1,200` steady-state samples for C, H, HV, and Alien), 3 interleaved Peak RSS runs/cell (`1,920` Peak RSS observations), and equal-program conciseness (`32/32` pass):
+  - **Speed (All 20 geomean vs C `gcc -O3` = `1.000x`, lower is faster):** `#1 Koru 0.906x (110.4)`, `#2 Zig 0.981x (102.0)`, `#3 H --no-gc 0.983x (101.8)`, `#4 HV 0.986x (101.4)`, `#5 C 1.000x (100.0)`, `#6 Rust 1.031x (97.0)`, `#7 C++ 1.043x (95.9)`, `#8 Blood 1.044x (95.7)`, `#9 Mach 1.080x (92.6)`, `#10 Swift 1.112x (90.0)`, `#11 Crystal 1.173x (85.3)`, `#12 Nim 1.271x (78.7)`, `#13 V 1.304x (76.7)`, `#14 D 1.307x (76.5)`, `#15 Alien 1.332x (75.1)`, `#16 Go 1.467x (68.2)`, `#17 Dewdrop 1.623x (61.6)`, `#18 Haskell 1.714x (58.3)`, `#19 Dart 1.882x (53.1)`, `#20 OCaml 2.191x (45.6)`, `#21 Kotlin 2.288x (43.7)`, `#22 C# 2.599x (38.5)`, `#23 F# 2.793x (35.8)`, `#24 Scala 2.943x (34.0)`, `#25 Sweat 3.008x (33.2)`, `#26 Fire 3.139x (31.9)`, `#27 TypeScript 3.471x (28.8)`, `#28 Metal 3.643x (27.4)`, `#29 PHP 7.055x (14.2)`, `#30 Elixir 17.593x (5.7)`, `#31 Lua 21.452x (4.7)`, `#32 Ruby 34.454x (2.9)`.
+  - **Peak RSS Memory (All 20 geomean vs C = `1.000x`, lower is better):** `#1 Metal 0.724x (138.1, med 5,014 KiB)`, `#2 Mach 0.793x (126.1, med 5,016 KiB)`, `#3 Koru 0.923x (108.3)`, `#4 Nim 0.986x (101.4)`, `#5 C 1.000x (100.0, med 6,398 KiB)`, `#6 Sweat 1.015x (98.5)`, `#7 H --no-gc 1.019x (98.1, med 6,438 KiB)`, `#8 Zig 1.048x (95.4)`, `#9 Fire 1.057x (94.6)`, `#10 Blood 1.104x (90.6)`, `#11 Rust 1.185x (84.4)`, `#12 HV 1.189x (84.1)`, `#13 Dewdrop 1.250x (80.0)`, ..., `#30 TypeScript 22.047x`, `#31 Elixir 23.247x`, `#32 PHP 25.651x`.
+  - **Conciseness (`01_log_report`, lower SLOC is shorter):** `#1 F# 64 SLOC (0.50x)`, `#2 Ruby 65 (0.51x)`, `#3 Haskell 69 (0.54x)`, `#4 Crystal 70 (0.55x)`, `#5 Kotlin 75 (0.59x)`, `#6 Elixir 77 (0.60x)`, `#7 PHP 81 (0.63x)`, `#8 C# 87 (0.68x)`, `#9 Nim 88 (0.69x)`, `#10 D 88 (0.69x)`, `#11 Swift 92`, `#12 Scala 92`, `#21 C 128 (1.00x)`, `#26 H 167 (1.30x)`, `#27 HV 171 (1.34x)`, `#28 Mach 177`, `#29 Dewdrop 178`, `#32 Metal 328 (2.56x)`.
+
+### Changed
+- **Site navigation & 64-language WASM capacity (`langbench.org`):** Renamed the primary navigation tab from `Rankings` to `Speed` (and heading to `Speed Rankings`) so visitors clearly distinguish speed rankings from `Memory` and `Conciseness`, replaced hardcoded language counts with dynamic counts across site pages, and expanded freestanding H WebAssembly scoring capacity (`site/src/wasm/langbench_core.hln` -> `site/public/wasm/langbench_core.wasm`) from 32 to 64 languages.
+- **Toolchain currency & 3-month active maintenance policy:** Documented in [README.md](README.md), [CONTRIBUTING.md](CONTRIBUTING.md), [METHODOLOGY.md](METHODOLOGY.md), [AGENTS.md](AGENTS.md), and `site/src/pages/methodology.astro` that every ranked language must use an up-to-date stable release and remain actively maintained (languages without upstream updates for 3 months are automatically removed).
+- Updated [BENCHMARKS.md](BENCHMARKS.md) with the complete 32-language Speed, Peak RSS Memory, and Conciseness tables.
+
 ## [0.6.1] - 2026-12-29
 
 ### Added

@@ -1,0 +1,258 @@
+const OP_CHAR:  U8 = 0u8
+const OP_RANGE: U8 = 1u8
+const OP_ANY:   U8 = 2u8
+const OP_SPLIT: U8 = 3u8
+const OP_JMP:   U8 = 4u8
+const OP_MATCH: U8 = 5u8
+
+const NUM_STATES: USize = 29usize
+const NUM_LINES: U32 = 400000u32
+const LINE_LEN: USize = 64usize
+
+// Pattern: .*(err|warn)[0-9]+:[a-z]+(dx|vk)[0-9a-f]+
+const PROG_OP: [U8; 29] = [
+    OP_SPLIT, OP_ANY, OP_JMP,
+    OP_SPLIT, OP_CHAR, OP_CHAR, OP_CHAR, OP_JMP, OP_CHAR, OP_CHAR, OP_CHAR, OP_CHAR,
+    OP_RANGE, OP_SPLIT,
+    OP_CHAR,
+    OP_RANGE, OP_SPLIT,
+    OP_SPLIT, OP_CHAR, OP_CHAR, OP_JMP, OP_CHAR, OP_CHAR,
+    OP_SPLIT, OP_RANGE, OP_JMP, OP_RANGE, OP_SPLIT,
+    OP_MATCH,
+]
+
+const PROG_C1: [U8; 29] = [
+    0u8, 0u8, 0u8,
+    0u8, b'e', b'r', b'r', 0u8, b'w', b'a', b'r', b'n',
+    b'0', 0u8,
+    b':',
+    b'a', 0u8,
+    0u8, b'd', b'x', 0u8, b'v', b'k',
+    0u8, b'0', 0u8, b'a', 0u8,
+    0u8,
+]
+
+const PROG_C2: [U8; 29] = [
+    0u8, 0u8, 0u8,
+    0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8,
+    b'9', 0u8,
+    0u8,
+    b'z', 0u8,
+    0u8, 0u8, 0u8, 0u8, 0u8, 0u8,
+    0u8, b'9', 0u8, b'f', 0u8,
+    0u8,
+]
+
+const PROG_X: [U32; 29] = [
+    3u32, 0u32, 0u32,
+    4u32, 0u32, 0u32, 0u32, 12u32, 0u32, 0u32, 0u32, 0u32,
+    0u32, 12u32,
+    0u32,
+    0u32, 15u32,
+    18u32, 0u32, 0u32, 23u32, 0u32, 0u32,
+    24u32, 0u32, 27u32, 0u32, 23u32,
+    0u32,
+]
+
+const PROG_Y: [U32; 29] = [
+    1u32, 0u32, 0u32,
+    8u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32,
+    0u32, 14u32,
+    0u32,
+    0u32, 17u32,
+    21u32, 0u32, 0u32, 0u32, 0u32, 0u32,
+    26u32, 0u32, 0u32, 0u32, 28u32,
+    0u32,
+]
+
+struct GenBox {
+    mut gen: U32
+}
+
+struct Rng {
+    mut state: U64
+}
+
+fn splitmix64(r: &Rng) -> U64 {
+    r.state = r.state + 0x9E3779B97F4A7C15u64;
+    var z = r.state;
+    z = (z ^ (z >> 30u64)) * 0xBF58476D1CE4E5B9u64;
+    z = (z ^ (z >> 27u64)) * 0x94D049BB133111EBu64;
+    z ^ (z >> 31u64)
+}
+
+fn add_state(list: USize, len_in: U32, visited: USize, gen: U32, pc: U32) -> U32 {
+    var stack_arr: [U32; 64] = zeroed;
+    let stack = addr_of_mut(stack_arr);
+    var sp: USize = 1usize;
+    unsafe { raw_write::<U32>(stack, pc); }
+    var len = len_in;
+    while sp > 0usize {
+        sp = sp - 1usize;
+        let s = unsafe { raw_read::<U32>(stack + sp * 4usize) };
+        let voff = usize_from_u32(s) * 4usize;
+        if unsafe { raw_read::<U32>(visited + voff) } == gen { continue; }
+        unsafe { raw_write::<U32>(visited + voff, gen); }
+        let op = PROG_OP[s];
+        if op == OP_SPLIT {
+            unsafe {
+                raw_write::<U32>(stack + sp * 4usize, PROG_Y[s]);
+                raw_write::<U32>(stack + (sp + 1usize) * 4usize, PROG_X[s]);
+            }
+            sp = sp + 2usize;
+        } else if op == OP_JMP {
+            unsafe { raw_write::<U32>(stack + sp * 4usize, PROG_X[s]); }
+            sp = sp + 1usize;
+        } else {
+            unsafe { raw_write::<U32>(list + usize_from_u32(len) * 4usize, s); }
+            len = len + 1u32;
+        }
+    }
+    len
+}
+
+fn nfa_match(line: USize, len: USize, visited: USize, gen_io: &GenBox) -> Bool {
+    var cur_arr: [U32; 29] = zeroed;
+    var nxt_arr: [U32; 29] = zeroed;
+    let cur = addr_of_mut(cur_arr);
+    let nxt = addr_of_mut(nxt_arr);
+
+    gen_io.gen = gen_io.gen + 1u32;
+    var cur_len = add_state(cur, 0u32, visited, gen_io.gen, 0u32);
+
+    var i: USize = 0usize;
+    while i < len {
+        let ch = unsafe { raw_read::<U8>(line + i) };
+        var nxt_len: U32 = 0u32;
+        gen_io.gen = gen_io.gen + 1u32;
+        let gen = gen_io.gen;
+        var k: U32 = 0u32;
+        while k < cur_len {
+            let s = unsafe { raw_read::<U32>(cur + usize_from_u32(k) * 4usize) };
+            let op = PROG_OP[s];
+            if op == OP_MATCH {
+                return true;
+            } else if op == OP_CHAR {
+                if ch == PROG_C1[s] {
+                    nxt_len = add_state(nxt, nxt_len, visited, gen, s + 1u32);
+                }
+            } else if op == OP_RANGE {
+                if ch >= PROG_C1[s] && ch <= PROG_C2[s] {
+                    nxt_len = add_state(nxt, nxt_len, visited, gen, s + 1u32);
+                }
+            } else if op == OP_ANY {
+                nxt_len = add_state(nxt, nxt_len, visited, gen, s + 1u32);
+            }
+            k = k + 1u32;
+        }
+        cur_len = nxt_len;
+        if cur_len == 0u32 { return false; }
+        k = 0u32;
+        while k < cur_len {
+            let off = usize_from_u32(k) * 4usize;
+            unsafe { raw_write::<U32>(cur + off, raw_read::<U32>(nxt + off)); }
+            k = k + 1u32;
+        }
+        i = i + 1usize;
+    }
+
+    var k: U32 = 0u32;
+    while k < cur_len {
+        let s = unsafe { raw_read::<U32>(cur + usize_from_u32(k) * 4usize) };
+        if PROG_OP[s] == OP_MATCH { return true; }
+        k = k + 1u32;
+    }
+    false
+}
+
+pub fn main() -> I32 {
+    var line_arr: [U8; 64] = zeroed;
+    var vis_arr: [U32; 29] = zeroed;
+    let line = addr_of_mut(line_arr);
+    let visited = addr_of_mut(vis_arr);
+    let gen_box = GenBox::{ gen: 0u32 };
+    let rng = Rng::{ state: 0xCAFEBABE12345678u64 };
+
+    var matches: U64 = 0u64;
+    var checksum: U64 = 14695981039346656037u64;
+    let hex = "0123456789abcdef";
+
+    var idx: U32 = 0u32;
+    while idx < NUM_LINES {
+        let r0 = splitmix64(&rng);
+        let r1 = splitmix64(&rng);
+        var i: U32 = 0u32;
+        while i < 64u32 {
+            let v = u32_low((r0 + u64_from_u32(i * 7u32 + idx)) % 26u64);
+            unsafe { raw_write::<U8>(line + usize_from_u32(i), u8_from_u32_trunc(97u32 + v)); }
+            i = i + 1u32;
+        }
+
+        var pos = usize_from_u32(u32_low(r0 & 31u64));
+        let kind = u32_low((r0 >> 8u64) & 7u64);
+        if kind < 5u32 {
+            if (kind & 1u32) == 0u32 {
+                unsafe {
+                    raw_write::<U8>(line + pos, b'e');
+                    raw_write::<U8>(line + pos + 1usize, b'r');
+                    raw_write::<U8>(line + pos + 2usize, b'r');
+                }
+                pos = pos + 3usize;
+            } else {
+                unsafe {
+                    raw_write::<U8>(line + pos, b'w');
+                    raw_write::<U8>(line + pos + 1usize, b'a');
+                    raw_write::<U8>(line + pos + 2usize, b'r');
+                    raw_write::<U8>(line + pos + 3usize, b'n');
+                }
+                pos = pos + 4usize;
+            }
+            unsafe {
+                raw_write::<U8>(line + pos, u8_from_u32_trunc(48u32 + u32_low(r1 % 10u64)));
+                raw_write::<U8>(line + pos + 1usize, u8_from_u32_trunc(48u32 + u32_low((r1 >> 4u64) % 10u64)));
+                raw_write::<U8>(line + pos + 2usize, if kind == 4u32 { b'_' } else { b':' });
+                raw_write::<U8>(line + pos + 3usize, b's');
+                raw_write::<U8>(line + pos + 4usize, b'h');
+                raw_write::<U8>(line + pos + 5usize, b'd');
+            }
+            pos = pos + 6usize;
+            let sel = r1 & 3u64;
+            if sel == 0u64 {
+                unsafe {
+                    raw_write::<U8>(line + pos, b'd');
+                    raw_write::<U8>(line + pos + 1usize, b'x');
+                }
+            } else if sel == 1u64 {
+                unsafe {
+                    raw_write::<U8>(line + pos, b'v');
+                    raw_write::<U8>(line + pos + 1usize, b'k');
+                }
+            } else {
+                unsafe {
+                    raw_write::<U8>(line + pos, b'g');
+                    raw_write::<U8>(line + pos + 1usize, b'l');
+                }
+            }
+            pos = pos + 2usize;
+            unsafe {
+                raw_write::<U8>(line + pos, hex[u32_low((r1 >> 8u64) & 15u64)]);
+                raw_write::<U8>(line + pos + 1usize, hex[u32_low((r1 >> 12u64) & 15u64)]);
+            }
+        }
+
+        if nfa_match(line, LINE_LEN, visited, &gen_box) {
+            matches = matches + 1u64;
+            checksum = (checksum ^ u64_from_u32(idx)) * 1099511628211u64;
+        }
+        idx = idx + 1u32;
+    }
+
+    let w = Writer::stdout();
+    let _ = w.write_str("RESULT=");
+    let _ = w.write_dec_u64(matches);
+    let _ = w.write_byte(b':');
+    let _ = w.write_dec_u64(checksum);
+    let _ = w.write_byte(b'\n');
+    let _ = w.flush();
+    0i32
+}

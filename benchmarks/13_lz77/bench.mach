@@ -1,0 +1,200 @@
+use A: std.allocator;
+use std.allocator.page;
+use std.memory;
+use std.print;
+use std.runtime;
+use std.types.error.err;
+use std.types.result.res;
+use std.types.size.usize;
+use std.types.string.str;
+use std.types.string.str_len;
+
+val CORPUS_LEN: usize = 16 * 1024 * 1024;
+val HASH_SIZE:  usize = 65536;
+val MAX_DIST:   usize = 32767;
+val MAX_MATCH:  usize = 131;
+val EMPTY_SLOT: u32   = 0xFFFFFFFF;
+
+#[inline("always")]
+fun load_u32_le(p: *u8) u32 {
+    ret p[0]::u32 | (p[1]::u32 << 8) | (p[2]::u32 << 16) | (p[3]::u32 << 24);
+}
+
+#[inline("always")]
+fun hash4(v: u32) u32 {
+    ret (v * 2654435761) >> 16;
+}
+
+fun lz77_compress(a: *A.Allocator, src: *u8, n: usize, dst: *u8) usize {
+    val mht: res[*u32, A.Error] = A.allocate[u32](a, HASH_SIZE);
+    if (sel mht.err) { ret 0; }
+    val ht: *u32 = mht.ok;
+    fin { A.deallocate[u32](a, ht, HASH_SIZE); }
+
+    var i: usize = 0;
+    for (i < HASH_SIZE) {
+        ht[i] = EMPTY_SLOT;
+        i     = i + 1;
+    }
+
+    var ip:        usize = 0;
+    var op:        usize = 0;
+    var lit_start: usize = 0;
+
+    for (ip + 4 <= n) {
+        val h:    usize = hash4(load_u32_le(?src[ip]))::usize;
+        val cand: u32   = ht[h];
+        ht[h] = ip::u32;
+
+        var best_len:  usize = 0;
+        var best_dist: usize = 0;
+        if (cand != EMPTY_SLOT && ip > cand::usize && (ip - cand::usize) <= MAX_DIST) {
+            val dist:  usize = ip - cand::usize;
+            var max_l: usize = n - ip;
+            if (max_l > MAX_MATCH) { max_l = MAX_MATCH; }
+            var mlen: usize = 0;
+            for (mlen < max_l && src[cand::usize + mlen] == src[ip + mlen]) {
+                mlen = mlen + 1;
+            }
+            if (mlen >= 4) {
+                best_len  = mlen;
+                best_dist = dist;
+            }
+        }
+
+        if (best_len >= 4) {
+            for (lit_start < ip) {
+                var chunk: usize = ip - lit_start;
+                if (chunk > 128) { chunk = 128; }
+                dst[op] = (chunk - 1)::u8;
+                op      = op + 1;
+                memory.raw_copy((?dst[op])::ptr, (?src[lit_start])::ptr, chunk);
+                op        = op + chunk;
+                lit_start = lit_start + chunk;
+            }
+            dst[op]     = (128 + (best_len - 4))::u8;
+            dst[op + 1] = (best_dist & 0xFF)::u8;
+            dst[op + 2] = ((best_dist >> 8) & 0xFF)::u8;
+            op          = op + 3;
+
+            val next_ip: usize = ip + best_len;
+            var cur:     usize = ip + 1;
+            for (cur < next_ip && cur + 4 <= n) {
+                ht[hash4(load_u32_le(?src[cur]))::usize] = cur::u32;
+                cur = cur + 1;
+            }
+            ip        = next_ip;
+            lit_start = ip;
+        }
+        or {
+            ip = ip + 1;
+        }
+    }
+
+    for (lit_start < n) {
+        var chunk: usize = n - lit_start;
+        if (chunk > 128) { chunk = 128; }
+        dst[op] = (chunk - 1)::u8;
+        op      = op + 1;
+        memory.raw_copy((?dst[op])::ptr, (?src[lit_start])::ptr, chunk);
+        op        = op + chunk;
+        lit_start = lit_start + chunk;
+    }
+
+    ret op;
+}
+
+fun lz77_decompress(src: *u8, comp_len: usize, dst: *u8) usize {
+    var ip: usize = 0;
+    var op: usize = 0;
+    for (ip < comp_len) {
+        val t: u8 = src[ip];
+        ip = ip + 1;
+        if (t < 128) {
+            val len: usize = t::usize + 1;
+            memory.raw_copy((?dst[op])::ptr, (?src[ip])::ptr, len);
+            ip = ip + len;
+            op = op + len;
+        }
+        or {
+            val len:       usize = (t - 128)::usize + 4;
+            val dist:      usize = src[ip]::usize | (src[ip + 1]::usize << 8);
+            ip = ip + 2;
+            val match_pos: usize = op - dist;
+            var k:         usize = 0;
+            for (k < len) {
+                dst[op + k] = dst[match_pos + k];
+                k           = k + 1;
+            }
+            op = op + len;
+        }
+    }
+    ret op;
+}
+
+val PHRASE: str = "GET /api/v2/telemetry/frame?engine=bitters&shader=spirv16&pass=deferred HTTP/1.1\n";
+
+#[symbol("main")]
+fun main(argc: i64, argv: **u8) i64 {
+    var a:    A.Allocator;
+    val made: err[A.Error] = page.make(?a);
+    if (sel made.err) { ret 1; }
+
+    val comp_cap: usize = CORPUS_LEN + CORPUS_LEN / 32 + 64;
+    val m_src:    res[*u8, A.Error] = A.allocate[u8](?a, CORPUS_LEN);
+    if (sel m_src.err) { ret 1; }
+    val src: *u8 = m_src.ok;
+    fin { A.deallocate[u8](?a, src, CORPUS_LEN); }
+
+    val m_comp: res[*u8, A.Error] = A.allocate[u8](?a, comp_cap);
+    if (sel m_comp.err) { ret 1; }
+    val comp: *u8 = m_comp.ok;
+    fin { A.deallocate[u8](?a, comp, comp_cap); }
+
+    val m_dec: res[*u8, A.Error] = A.allocate[u8](?a, CORPUS_LEN);
+    if (sel m_dec.err) { ret 1; }
+    val dec: *u8 = m_dec.ok;
+    fin { A.deallocate[u8](?a, dec, CORPUS_LEN); }
+
+    val plen: usize = str_len(PHRASE);
+    var rng:  u64   = 0x123456789ABCDEF0;
+    var pos:  usize = 0;
+    for (pos < CORPUS_LEN) {
+        rng = rng + 0x9E3779B97F4A7C15;
+        var z: u64 = rng;
+        z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9;
+        z = (z ^ (z >> 27)) * 0x94D049BB133111EB;
+        z = z ^ (z >> 31);
+        if ((z & 3) != 0) {
+            var take: usize = CORPUS_LEN - pos;
+            if (take > plen) { take = plen; }
+            memory.raw_copy((?src[pos])::ptr, PHRASE::ptr, take);
+            if (take > 12) { src[pos + 11] = ('0'::u64 + ((z >> 4) & 7))::u8; }
+            pos = pos + take;
+        }
+        or {
+            var run: usize = 8 + ((z >> 8) & 15)::usize;
+            if (run > CORPUS_LEN - pos) { run = CORPUS_LEN - pos; }
+            var k: usize = 0;
+            for (k < run) {
+                src[pos + k] = (((z >> ((k & 7)::u64 * 8)) ^ (pos + k)::u64) & 0xFF)::u8;
+                k = k + 1;
+            }
+            pos = pos + run;
+        }
+    }
+
+    val comp_len: usize = lz77_compress(?a, src, CORPUS_LEN, comp);
+    val dec_len:  usize = lz77_decompress(comp, comp_len, dec);
+    if (dec_len != CORPUS_LEN || !memory.raw_equal(src::ptr, dec::ptr, CORPUS_LEN)) { ret 1; }
+
+    var h: u64   = 14695981039346656037;
+    var i: usize = 0;
+    for (i < CORPUS_LEN) {
+        h = (h ^ dec[i]::u64) * 1099511628211;
+        i = i + 1;
+    }
+
+    print.printlnf("RESULT={}:{}", comp_len, h);
+    ret 0;
+}

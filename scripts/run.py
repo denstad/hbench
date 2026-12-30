@@ -275,6 +275,30 @@ def find_dotnet_csc() -> tuple[str | None, list[str]]:
     return None, []
 
 
+def find_dotnet_fsc() -> tuple[str | None, str | None, list[str]]:
+    dotnet_bin = shutil.which("dotnet")
+    if not dotnet_bin:
+        return None, None, []
+    roots = [Path("/usr/share/dotnet"), Path("/usr/lib/dotnet"), Path(dotnet_bin).resolve().parent]
+    try:
+        sdks = subprocess.check_output([dotnet_bin, "--list-sdks"], text=True, timeout=10)
+        for line in sdks.splitlines():
+            match = re.search(r"\[([^]]+)\]", line)
+            if match:
+                roots.append(Path(match.group(1)).parent)
+    except (OSError, subprocess.SubprocessError):
+        pass
+    for root in roots:
+        fscs = sorted(glob.glob(str(root / "sdk" / "*" / "FSharp" / "fsc.dll")))
+        refs = sorted(glob.glob(str(root / "packs" / "Microsoft.NETCore.App.Ref" / "*" / "ref" / "net*")))
+        if fscs and refs:
+            fsc = fscs[-1]
+            fscore = str(Path(fsc).parent / "FSharp.Core.dll")
+            ref_dlls = sorted(glob.glob(str(Path(refs[-1]) / "*.dll")))
+            return fsc, fscore, ref_dlls
+    return None, None, []
+
+
 def find_scala_cp() -> str | None:
     if not shutil.which("java"):
         return None
@@ -336,6 +360,7 @@ def has_ruby_yjit() -> bool:
 def get_lang_specs(cc: str) -> dict[str, dict]:
     cxx = "clang++" if "clang" in cc else "g++"
     csc_dll, cs_refs = find_dotnet_csc()
+    fsc_dll, fscore_dll, fs_refs = find_dotnet_fsc()
     scala_cp = find_scala_cp()
     rb_yjit = has_ruby_yjit()
     cs_tfm = "net10.0"
@@ -365,6 +390,82 @@ def get_lang_specs(cc: str) -> dict[str, dict]:
         cmd.extend(f"-r:{r}" for r in cs_refs)
         cmd.append(str(src))
         return cmd
+
+    def build_fs(src: Path, out: Path) -> list[str]:
+        if not fsc_dll or not fscore_dll or not fs_refs:
+            raise RuntimeError("dotnet F# fsc.dll or Microsoft.NETCore.App.Ref not found")
+        dll_path = out.with_suffix(".dll")
+        rc_path = out.with_suffix(".runtimeconfig.json")
+        rc = {
+            "runtimeOptions": {
+                "tfm": cs_tfm,
+                "framework": {
+                    "name": "Microsoft.NETCore.App",
+                    "version": cs_fw_ver,
+                },
+            }
+        }
+        rc_path.write_text(json.dumps(rc), encoding="utf-8")
+        out.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(fscore_dll, out.parent / "FSharp.Core.dll")
+        cmd = [
+            "dotnet", fsc_dll, "--nologo", "--optimize+", "--target:exe",
+            "--targetprofile:netcore", f"--out:{dll_path}", f"-r:{fscore_dll}", "--noframework",
+        ]
+        cmd.extend(f"-r:{r}" for r in fs_refs)
+        cmd.append(str(src))
+        return cmd
+
+    def build_nim(src: Path, out: Path) -> list[str]:
+        cache_dir = BUILD_DIR / f"nimcache_{out.name}"
+        cache_dir.mkdir(parents=True, exist_ok=True)
+        return [
+            "nim", "c", "-d:release", "--hints:off", "--warnings:off",
+            "--threads:on", f"--nimcache:{cache_dir}", f"-o:{out}", str(src),
+        ]
+
+    def build_ex(src: Path, out: Path) -> list[str]:
+        beam_dir = out.parent / f"{out.name}_beam"
+        beam_dir.mkdir(parents=True, exist_ok=True)
+        return ["elixirc", "--ignore-module-conflict", "-o", str(beam_dir), str(src)]
+
+    def find_mach_std() -> Path | None:
+        env_dir = os.environ.get("MACH_STD_DIR")
+        if env_dir and Path(env_dir).is_dir():
+            return Path(env_dir)
+        mach_bin = shutil.which("mach")
+        if mach_bin:
+            cand = Path(mach_bin).resolve().parent / "std" / "src"
+            if cand.is_dir():
+                return cand
+        for cand in (
+            Path.home() / ".local" / "opt" / "mach" / "std" / "src",
+            Path("/usr/local/share/mach/std/src"),
+        ):
+            if cand.is_dir():
+                return cand
+        return None
+
+    mach_std_dir = find_mach_std()
+
+    def build_mach(src: Path, out: Path) -> list[str]:
+        stage_dir = out.parent / f"mach_{out.name}"
+        stage_dir.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(src, stage_dir / "bench.mach")
+        std_flag = f"--source 'std={mach_std_dir}' " if mach_std_dir else ""
+        return [
+            "sh",
+            "-c",
+            f"cd '{stage_dir}' && mach build -O --no-debug {std_flag}-o bench_out bench.mach && cp bench_out '{out.resolve()}' && chmod +x '{out.resolve()}'",
+        ]
+
+    def build_hs(src: Path, out: Path) -> list[str]:
+        odir = BUILD_DIR / f"hs_{out.name}"
+        odir.mkdir(parents=True, exist_ok=True)
+        return [
+            "ghc", "-O2", "-threaded", "-rtsopts",
+            "-outputdir", str(odir), str(src), "-o", str(out),
+        ]
 
     def build_ocaml(src: Path, out: Path) -> list[str]:
         staged_ml = out.with_suffix(".ml")
@@ -602,6 +703,115 @@ def get_lang_specs(cc: str) -> dict[str, dict]:
                 str(src),
             ],
         },
+        "nim": {
+            "label": "Nim (nim)",
+            "ext": "nim",
+            "tool": "nim",
+            "version_cmd": ["nim", "--version"],
+            "compile": build_nim,
+            "run": lambda src, out: [str(out)],
+        },
+        "lua": {
+            "label": "Lua (lua)",
+            "ext": "lua",
+            "tool": "lua",
+            "version_cmd": ["lua", "-v"],
+            "compile": lambda src, out: ["luac", "-p", str(src)],
+            "run": lambda src, out: ["lua", str(src)],
+        },
+        "ts": {
+            "label": "TypeScript (node)",
+            "ext": "ts",
+            "tool": "node",
+            "version_cmd": ["node", "-v"],
+            "compile": lambda src, out: [
+                "node",
+                "-e",
+                "import('node:fs').then(f=>import('node:module').then(m=>m.stripTypeScriptTypes(f.readFileSync(process.argv[1],'utf8'))))",
+                str(src),
+            ],
+            "run": lambda src, out: ["node", str(src)],
+        },
+        "fs": {
+            "label": "F# (.NET)",
+            "ext": "fs",
+            "tool": "dotnet",
+            "version_cmd": ["dotnet", "--version"],
+            "compile": build_fs,
+            "run": lambda src, out: ["dotnet", str(out.with_suffix(".dll"))],
+            "env": {"DOTNET_CLI_TELEMETRY_OPTOUT": "1", "DOTNET_SKIP_FIRST_TIME_EXPERIENCE": "1"},
+        },
+        "hs": {
+            "label": "Haskell (ghc)",
+            "ext": "hs",
+            "tool": "ghc",
+            "version_cmd": ["ghc", "--version"],
+            "compile": build_hs,
+            "run": lambda src, out: (
+                [str(out), "+RTS", "-N16", "-RTS"] if "_mt_" in src.parent.name else [str(out)]
+            ),
+        },
+        "kt": {
+            "label": "Kotlin (kotlinc)",
+            "ext": "kt",
+            "tool": "kotlinc",
+            "version_cmd": ["kotlinc", "-version"],
+            "compile": lambda src, out: [
+                "kotlinc", str(src), "-include-runtime", "-d", str(out.with_suffix(".jar")),
+            ],
+            "run": lambda src, out: ["java", "-jar", str(out.with_suffix(".jar"))],
+        },
+        "swift": {
+            "label": "Swift (swiftc)",
+            "ext": "swift",
+            "tool": "swiftc",
+            "version_cmd": ["swiftc", "--version"],
+            "compile": lambda src, out: ["swiftc", "-O", str(src), "-o", str(out)],
+            "run": lambda src, out: [str(out)],
+        },
+        "dart": {
+            "label": "Dart (dart)",
+            "ext": "dart",
+            "tool": "dart",
+            "version_cmd": ["dart", "--version"],
+            "compile": lambda src, out: ["dart", "compile", "exe", str(src), "-o", str(out)],
+            "run": lambda src, out: [str(out)],
+        },
+        "cr": {
+            "label": "Crystal (crystal)",
+            "ext": "cr",
+            "tool": "crystal",
+            "version_cmd": ["crystal", "--version"],
+            "compile": lambda src, out: [
+                "crystal", "build", "--release", "--no-debug", str(src), "-o", str(out),
+            ],
+            "run": lambda src, out: [str(out)],
+            "env": {"CRYSTAL_WORKERS": "16"},
+        },
+        "ex": {
+            "label": "Elixir (elixir)",
+            "ext": "ex",
+            "tool": "elixir",
+            "version_cmd": ["elixir", "-e", 'IO.puts("Elixir #{System.version()} (OTP #{System.otp_release()})")'],
+            "compile": build_ex,
+            "run": lambda src, out: ["elixir", "-pa", str(out.parent / f"{out.name}_beam"), "-e", "Bench.main()"],
+        },
+        "dew": {
+            "label": "Dewdrop (dew)",
+            "ext": "dew",
+            "tool": "dew",
+            "version_cmd": ["dew", "--version"],
+            "compile": lambda src, out: ["dew", "build", "--opt", "release", "-o", str(out), str(src)],
+            "run": lambda src, out: [str(out)],
+        },
+        "mach": {
+            "label": "Mach (mach)",
+            "ext": "mach",
+            "tool": "mach",
+            "version_cmd": ["mach", "--version"],
+            "compile": build_mach,
+            "run": lambda src, out: [str(out)],
+        },
     }
 
 
@@ -771,8 +981,8 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Run hbench cross-language benchmark suite.")
     parser.add_argument(
         "--langs",
-        default="c,cpp,zig,rs,d,v,go,cs,scala,h,hv,aln,metl,swt,blood,ocaml,rb,php,fire",
-        help="Comma-separated languages (c,cpp,zig,rs,d,v,go,cs,scala,h,hv,aln,metl,swt,blood,ocaml,rb,php,fire)",
+        default="c,cpp,zig,rs,d,v,go,cs,scala,h,hv,aln,metl,swt,blood,ocaml,rb,php,fire,koru,nim,lua,ts,fs,hs,kt,swift,dart,cr,ex,dew,mach",
+        help="Comma-separated languages (c,cpp,zig,rs,d,v,go,cs,scala,h,hv,aln,metl,swt,blood,ocaml,rb,php,fire,koru,nim,lua,ts,fs,hs,kt,swift,dart,cr,ex,dew,mach)",
     )
     parser.add_argument("--cc", default="gcc", help="C compiler binary (default: gcc)")
     parser.add_argument(
