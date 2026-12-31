@@ -1,6 +1,7 @@
 import std.algorithm : sort, sum, clamp;
 import std.array : appender, split;
 import std.format : formattedWrite;
+import std.json : JSONValue;
 import std.stdio : stdin, writeln;
 import std.string : strip;
 
@@ -87,8 +88,8 @@ void main() {
     foreach (i, r; rows) {
         if (i > 0) buf.put(',');
         buf.formattedWrite(
-            `{"service":"%s","count":%d,"errors":%d,"bytes":%d,"min_ms":%d,"avg_ms":%d,"p95_ms":%d,"max_ms":%d}`,
-            r.service, r.count, r.errors, r.bytes, r.minMs, r.avgMs, r.p95Ms, r.maxMs
+            `{"service":%s,"count":%d,"errors":%d,"bytes":%d,"min_ms":%d,"avg_ms":%d,"p95_ms":%d,"max_ms":%d}`,
+            JSONValue(r.service).toString(), r.count, r.errors, r.bytes, r.minMs, r.avgMs, r.p95Ms, r.maxMs
         );
     }
     buf.put("]}");

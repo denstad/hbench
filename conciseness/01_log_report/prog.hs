@@ -1,9 +1,10 @@
 module Main (main) where
 
-import Data.Char (isSpace)
+import Data.Char (isSpace, ord)
 import Data.List (intercalate, sort, sortBy)
 import qualified Data.Map.Strict as Map
 import Data.Ord (Down (..), comparing)
+import Numeric (showHex)
 
 data Acc = Acc !Int !Int ![Int]
 
@@ -55,10 +56,27 @@ summarize (svc, Acc errs byt lats) =
       idx = max 0 (min (cnt - 1) ((95 * cnt + 99) `div` 100 - 1))
   in Row svc cnt errs byt (head sorted) (sum sorted `div` cnt) (sorted !! idx) (last sorted)
 
+escapeJsonChar :: Char -> String
+escapeJsonChar '"' = "\\\""
+escapeJsonChar '\\' = "\\\\"
+escapeJsonChar '\b' = "\\b"
+escapeJsonChar '\f' = "\\f"
+escapeJsonChar '\n' = "\\n"
+escapeJsonChar '\r' = "\\r"
+escapeJsonChar '\t' = "\\t"
+escapeJsonChar c
+  | ord c < 0x20 =
+      let h = showHex (ord c) ""
+      in "\\u" ++ replicate (4 - length h) '0' ++ h
+  | otherwise = [c]
+
+escapeJson :: String -> String
+escapeJson s = "\"" ++ concatMap escapeJsonChar s ++ "\""
+
 formatRow :: Row -> String
 formatRow (Row svc cnt errs byt mn avg p95 mx) =
-  "{\"service\":\"" ++ svc
-    ++ "\",\"count\":" ++ show cnt
+  "{\"service\":" ++ escapeJson svc
+    ++ ",\"count\":" ++ show cnt
     ++ ",\"errors\":" ++ show errs
     ++ ",\"bytes\":" ++ show byt
     ++ ",\"min_ms\":" ++ show mn

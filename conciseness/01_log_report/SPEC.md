@@ -5,12 +5,12 @@ Every language implements the exact same practical CLI program: reading an HTTP 
 ## Input Format (`stdin`)
 
 - Plain ASCII lines separated by `\n` (optional `\r` before `\n` should be tolerated).
-- Blank lines (or whitespace-only lines) and lines starting with `#` (after trimming leading spaces/tabs) are ignored and **not** counted as malformed.
+- Blank lines (or whitespace-only lines) and lines starting with `#` (after trimming leading spaces/tabs) are ignored and **not** counted as malformed. Lines have no fixed length limit.
 - The first non-blank, non-comment line matching `ts,env,service,path,status,latency_ms,bytes` is skipped as the CSV header.
 - Every other non-blank, non-comment line is parsed as 7 comma-separated fields:
   1. `ts`: non-negative base-10 integer (`0..9` digits only, non-empty)
   2. `env`: non-empty string (`prod`, `staging`, `dev`, etc.)
-  3. `service`: non-empty ASCII service name
+  3. `service`: non-empty ASCII service name (no fixed length limit)
   4. `path`: non-empty request path
   5. `status`: base-10 integer in `[100, 599]`
   6. `latency_ms`: non-negative base-10 integer
@@ -41,6 +41,8 @@ Print a single deterministic line:
 ```text
 RESULT={"matched":<N>,"filtered":<N>,"malformed":<N>,"services":[{"service":"<name>","count":<N>,"errors":<N>,"bytes":<N>,"min_ms":<N>,"avg_ms":<N>,"p95_ms":<N>,"max_ms":<N>},...]}
 ```
+
+Service names must be JSON-escaped in output (`"`, `\`, and control characters `< 0x20`). `edge_input.csv` and `edge_expected.txt` cover quotes, backslashes, 64-character service names, and comment lines over 4,096 bytes, and are verified by default in `scripts/conciseness.py`.
 
 ## Fairness & Anti-Golf Formatting Rules
 

@@ -378,12 +378,12 @@ code {
   border-color: var(--accent-hover);
 }
 
-:root:has(> head > meta[name="color-scheme"][content="dark"]) .btn.primary {
+:root:not([data-lang-theme]):has(> head > meta[name="color-scheme"][content="dark"]) .btn.primary {
   color: #090c12;
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .btn.primary {
+  :root:not([data-lang-theme]):not(:has(> head > meta[name="color-scheme"][content="light"])) .btn.primary {
     color: #090c12;
   }
 }
@@ -2114,5 +2114,146 @@ tbody tr {
 @media (forced-colors: active) {
   .lb-confetti-canvas {
     display: none !important;
+  }
+
+  :root[data-lang-theme] body {
+    background-image: none;
+  }
+
+  .site-disclaimer-bar {
+    border-block-end: 1px solid CanvasText;
+  }
+}
+
+/* Site-wide benchmark bug disclaimer banner */
+.site-disclaimer-bar {
+  background: light-dark(
+    color-mix(in oklab, #fffbeb 84%, var(--surface) 16%),
+    color-mix(in oklab, #2a1d06 72%, var(--surface) 28%)
+  );
+  border-block-end: 1px solid light-dark(
+    color-mix(in oklab, #d97706 38%, var(--rule) 62%),
+    color-mix(in oklab, #f59e0b 40%, var(--rule) 60%)
+  );
+}
+
+.site-disclaimer-inner {
+  max-inline-size: var(--container);
+  margin-inline: auto;
+  padding: 9px 24px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.83rem;
+  line-height: 1.45;
+  color: var(--ink);
+}
+
+.disclaimer-icon {
+  flex: none;
+  color: light-dark(#b45309, #fbbf24);
+}
+
+.site-disclaimer-inner p {
+  margin: 0;
+}
+
+.site-disclaimer-inner strong {
+  color: light-dark(#92400e, #fcd34d);
+  font-weight: 700;
+}
+
+.site-disclaimer-inner a {
+  color: light-dark(#92400e, #fcd34d);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.site-disclaimer-inner a:hover {
+  color: light-dark(#78350f, #fef08a);
+}
+
+/* Per-language detail page background and accent theming */
+:root[data-lang-theme] {
+  --bg-light: color-mix(in oklab, #f6f7f9 84%, var(--lang-theme) 16%);
+  --surface-light: color-mix(in oklab, #ffffff 95%, var(--lang-theme) 5%);
+  --subtle-light: color-mix(in oklab, #f1f4f8 89%, var(--lang-theme) 11%);
+  --hover-light: color-mix(in oklab, #f8fafc 86%, var(--lang-theme) 14%);
+  --ink-muted-light: #334155;
+  --ink-faint-light: #475569;
+  --rule-light: color-mix(in oklab, #e2e8f0 82%, var(--lang-theme) 18%);
+  --rule-strong-light: color-mix(in oklab, #cbd5e1 74%, var(--lang-theme) 26%);
+  --accent-light: color-mix(in oklab, var(--lang-theme) 48%, #0f172a 52%);
+  --accent-hover-light: color-mix(in oklab, var(--lang-theme) 38%, #0f172a 62%);
+  --accent-soft-light: color-mix(in oklab, var(--lang-theme) 14%, transparent);
+
+  --bg-dark: color-mix(in oklab, #090c12 80%, var(--lang-theme) 20%);
+  --surface-dark: color-mix(in oklab, #10151f 92%, var(--lang-theme) 8%);
+  --subtle-dark: color-mix(in oklab, #161d2b 88%, var(--lang-theme) 12%);
+  --hover-dark: color-mix(in oklab, #141b28 84%, var(--lang-theme) 16%);
+  --ink-dark: #f8fafc;
+  --ink-muted-dark: #cbd5e1;
+  --ink-faint-dark: #94a3b8;
+  --rule-dark: color-mix(in oklab, #1f2937 78%, var(--lang-theme) 22%);
+  --rule-strong-dark: color-mix(in oklab, #334155 72%, var(--lang-theme) 28%);
+  --accent-dark: color-mix(in oklab, var(--lang-theme) 58%, #ffffff 42%);
+  --accent-hover-dark: color-mix(in oklab, var(--lang-theme) 44%, #ffffff 56%);
+  --accent-soft-dark: color-mix(in oklab, var(--lang-theme) 18%, transparent);
+
+  --lang-glow-primary: light-dark(
+    color-mix(in oklab, var(--lang-theme) 22%, transparent),
+    color-mix(in oklab, var(--lang-theme) 18%, transparent)
+  );
+  --lang-glow-secondary: light-dark(
+    color-mix(in oklab, var(--lang-theme) 12%, transparent),
+    color-mix(in oklab, var(--lang-theme) 11%, transparent)
+  );
+  --lang-wash-top: light-dark(
+    color-mix(in oklab, var(--lang-theme) 9%, transparent),
+    color-mix(in oklab, var(--lang-theme) 10%, transparent)
+  );
+}
+
+:root[data-lang-theme] body {
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(ellipse 85% 48% at 14% -4%, var(--lang-glow-primary), transparent 68%),
+    radial-gradient(ellipse 68% 42% at 88% 12%, var(--lang-glow-secondary), transparent 66%),
+    linear-gradient(180deg, var(--lang-wash-top) 0%, transparent 46%);
+  background-repeat: no-repeat;
+}
+
+:root[data-lang-theme] .lang-hero-head .lang-icon {
+  box-sizing: content-box;
+  padding: 7px;
+  border-radius: 12px;
+  background: color-mix(in oklab, var(--surface) 84%, var(--lang-theme) 16%);
+  border: 1px solid color-mix(in oklab, var(--rule) 65%, var(--lang-theme) 35%);
+  box-shadow: 0 4px 18px color-mix(in oklab, var(--lang-theme) 22%, transparent);
+}
+
+:root[data-lang-theme] .btn.primary {
+  --btn-primary-bg: var(--lang-theme);
+  background: var(--btn-primary-bg);
+  border-color: color-mix(in oklab, var(--btn-primary-bg) 86%, var(--ink) 14%);
+  color: #ffffff;
+}
+
+:root[data-lang-theme] .btn.primary:hover {
+  --btn-primary-bg: color-mix(in oklab, var(--lang-theme) 88%, var(--ink) 12%);
+}
+
+@supports (color: color(from red xyz x y z)) and (opacity: sign(1)) {
+  :root[data-lang-theme] .btn.primary {
+    --wcag-y-threshold: 0.17913;
+    --y: max(0, sign(var(--wcag-y-threshold) - y));
+    color: color(from var(--btn-primary-bg) xyz calc(var(--y) * 0.9505) var(--y) calc(var(--y) * 1.089));
+  }
+}
+
+@supports (color: contrast-color(red)) {
+  :root[data-lang-theme] .btn.primary {
+    color: contrast-color(var(--btn-primary-bg));
   }
 }

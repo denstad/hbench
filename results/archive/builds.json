@@ -1,12 +1,29 @@
 {
   "builds": [
     {
+      "id": "v0.6.3",
+      "build_id": "12-31-26",
+      "date": "2026-12-31",
+      "title": "Build 12-31-26 (v0.6.3)",
+      "label": "Current",
+      "is_current": true,
+      "summary": "28-language suite re-measured on updated stable toolchains (GCC 16.2.0 -std=c23/-std=c++26, H 0.5.5 --no-gc, HV 0.1.2, Blood 0.0.28, Sweat 1.3.0 with 63-SLOC conciseness port and default AVX-512 codegen noted, OCaml 5.5.2, Ruby 4.1.0 +YJIT +PRISM, and PHP 8.6.1) across 5,040 cold samples, 900 steady samples, 1,680 Peak RSS observations, and 28/28 conciseness parity.",
+      "files": [
+        "data.json",
+        "3pass.json",
+        "memory.json",
+        "conciseness.json"
+      ],
+      "release_url": "https://github.com/hlangdev/hbench/releases/tag/v0.6.3",
+      "source_tarball_url": "https://github.com/hlangdev/hbench/archive/refs/tags/v0.6.3.tar.gz"
+    },
+    {
       "id": "v0.6.2",
       "build_id": "12-30-26",
       "date": "2026-12-30",
       "title": "Build 12-30-26 (v0.6.2)",
-      "label": "Current",
-      "is_current": true,
+      "label": "Archived",
+      "is_current": false,
       "summary": "Expanded from 20 to 32 ranked languages with full 3-pass cold timing, steady-state, Peak RSS memory, and equal-program conciseness datasets. Renamed the main tab to Speed and raised H WASM capacity to 64 languages.",
       "files": [
         "data.json",

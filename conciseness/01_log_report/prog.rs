@@ -25,6 +25,26 @@ fn parse_u64(s: &str) -> Option<i64> {
     s.parse::<i64>().ok()
 }
 
+fn escape_json(s: &str) -> String {
+    let mut out = String::with_capacity(s.len() + 2);
+    out.push('"');
+    for b in s.bytes() {
+        match b {
+            b'"' => out.push_str("\\\""),
+            b'\\' => out.push_str("\\\\"),
+            0x08 => out.push_str("\\b"),
+            0x0c => out.push_str("\\f"),
+            b'\n' => out.push_str("\\n"),
+            b'\r' => out.push_str("\\r"),
+            b'\t' => out.push_str("\\t"),
+            c if c < 0x20 => out.push_str(&format!("\\u{:04x}", c)),
+            c => out.push(c as char),
+        }
+    }
+    out.push('"');
+    out
+}
+
 fn main() {
     let mut header_seen = false;
     let mut matched: i64 = 0;
@@ -117,8 +137,8 @@ fn main() {
             print!(",");
         }
         print!(
-            "{{\"service\":\"{}\",\"count\":{},\"errors\":{},\"bytes\":{},\"min_ms\":{},\"avg_ms\":{},\"p95_ms\":{},\"max_ms\":{}}}",
-            r.service, r.count, r.errors, r.bytes, r.min_ms, r.avg_ms, r.p95_ms, r.max_ms
+            "{{\"service\":{},\"count\":{},\"errors\":{},\"bytes\":{},\"min_ms\":{},\"avg_ms\":{},\"p95_ms\":{},\"max_ms\":{}}}",
+            escape_json(&r.service), r.count, r.errors, r.bytes, r.min_ms, r.avg_ms, r.p95_ms, r.max_ms
         );
     }
     println!("]}}");

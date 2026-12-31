@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using System.Text.Encodings.Web;
+using System.Text.Json;
 
 class Acc {
     public long Errors;
@@ -80,12 +82,13 @@ class Prog {
             return string.CompareOrdinal(a.Service, b.Service);
         });
 
+        var jsonOpts = new JsonSerializerOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
         var sb = new StringBuilder(512);
         sb.Append($"RESULT={{\"matched\":{matched},\"filtered\":{filtered},\"malformed\":{malformed},\"services\":[");
         for (int i = 0; i < rows.Count; i++) {
             var r = rows[i];
             if (i > 0) sb.Append(',');
-            sb.Append($"{{\"service\":\"{r.Service}\",\"count\":{r.Count},\"errors\":{r.Errors},");
+            sb.Append($"{{\"service\":{JsonSerializer.Serialize(r.Service, jsonOpts)},\"count\":{r.Count},\"errors\":{r.Errors},");
             sb.Append($"\"bytes\":{r.Bytes},\"min_ms\":{r.MinMs},\"avg_ms\":{r.AvgMs},");
             sb.Append($"\"p95_ms\":{r.P95Ms},\"max_ms\":{r.MaxMs}}}");
         }

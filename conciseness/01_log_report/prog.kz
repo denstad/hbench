@@ -33,6 +33,27 @@ fn rowLess(_: void, a: Row, b: Row) bool {
     return std.mem.order(u8, a.service, b.service) == .lt;
 }
 
+fn appendJsonStr(out: *std.ArrayListUnmanaged(u8), alloc: std.mem.Allocator, s: []const u8) void {
+    out.append(alloc, '"') catch unreachable;
+    var hex: [6]u8 = undefined;
+    for (s) |c| {
+        switch (c) {
+            '"' => out.appendSlice(alloc, "\\\"") catch unreachable,
+            '\\' => out.appendSlice(alloc, "\\\\") catch unreachable,
+            0x08 => out.appendSlice(alloc, "\\b") catch unreachable,
+            0x0c => out.appendSlice(alloc, "\\f") catch unreachable,
+            '\n' => out.appendSlice(alloc, "\\n") catch unreachable,
+            '\r' => out.appendSlice(alloc, "\\r") catch unreachable,
+            '\t' => out.appendSlice(alloc, "\\t") catch unreachable,
+            0x00...0x07, 0x0b, 0x0e...0x1f => {
+                out.appendSlice(alloc, std.fmt.bufPrint(&hex, "\\u{x:0>4}", .{c}) catch unreachable) catch unreachable;
+            },
+            else => out.append(alloc, c) catch unreachable,
+        }
+    }
+    out.append(alloc, '"') catch unreachable;
+}
+
 ~tor run {} -> string
 
 ~proc run|zig {
@@ -123,11 +144,13 @@ fn rowLess(_: void, a: Row, b: Row) bool {
     ) catch unreachable) catch unreachable;
     for (rows.items, 0..) |r, i| {
         if (i > 0) out.append(alloc, ',') catch unreachable;
+        out.appendSlice(alloc, "{\"service\":") catch unreachable;
+        appendJsonStr(&out, alloc, r.service);
         out.appendSlice(alloc, std.fmt.bufPrint(
             &tmp,
-            "{{\"service\":\"{s}\",\"count\":{d},\"errors\":{d},\"bytes\":{d}," ++
+            ",\"count\":{d},\"errors\":{d},\"bytes\":{d}," ++
                 "\"min_ms\":{d},\"avg_ms\":{d},\"p95_ms\":{d},\"max_ms\":{d}}}",
-            .{ r.service, r.count, r.errors, r.bytes, r.min_ms, r.avg_ms, r.p95_ms, r.max_ms },
+            .{ r.count, r.errors, r.bytes, r.min_ms, r.avg_ms, r.p95_ms, r.max_ms },
         ) catch unreachable) catch unreachable;
     }
     out.appendSlice(alloc, "]}\n") catch unreachable;

@@ -71,7 +71,7 @@ defmodule Prog do
   end
 
   defp format_service(s) do
-    ~s({"service":"#{s.service}","count":#{s.count},"errors":#{s.errors},"bytes":#{s.bytes},) <>
+    ~s({"service":#{JSON.encode!(s.service)},"count":#{s.count},"errors":#{s.errors},"bytes":#{s.bytes},) <>
       ~s("min_ms":#{s.min_ms},"avg_ms":#{s.avg_ms},"p95_ms":#{s.p95_ms},"max_ms":#{s.max_ms}})
   end
 

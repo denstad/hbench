@@ -42,7 +42,7 @@ LANG_META = {
     "hv": {"name": "HV", "ext": "hlv", "tier": "Native AOT", "flags": "hvc build", "memory": "GC in dual-plane sandbox", "note": "Runs inside HV Broker/Target seccomp-bpf + Landlock sandbox on every timed run.", "repo": "https://github.com/hlangdev/hv-lang"},
     "aln": {"name": "Alien", "ext": "aln", "tier": "Native AOT", "flags": "alien --file bench.aln -O2 --out-elf", "memory": "GC / Managed", "note": "Zero-libc ELF64; emits AVX2/FMA3 by default on x86_64.", "repo": "https://github.com/alienlang/alien"},
     "metl": {"name": "Metal", "ext": "metl", "tier": "Native AOT", "flags": "metal build --io [--workers] --opt", "memory": "Static arena (08/20)", "note": "Uses static arenas/free-lists without heap malloc on binary trees.", "repo": "https://github.com/ParkerrDev/metal-lang"},
-    "swt": {"name": "Sweat", "ext": "swt", "tier": "Native AOT", "flags": "sweat build --release", "memory": "Ownership / Box", "note": "Self-hosted compiler with bounds checks enabled.", "repo": "https://github.com/taserob/sweat-lang"},
+    "swt": {"name": "Sweat", "ext": "swt", "tier": "Native AOT", "flags": "sweat build --release", "memory": "Ownership / Box", "note": "Self-hosted compiler with bounds checks enabled; emits 512-bit AVX-512 (%zmm) by default on AVX-512 x86_64 hosts.", "repo": "https://github.com/taserob/sweat-lang"},
     "blood": {"name": "Blood", "ext": "blood", "tier": "Native AOT", "flags": "blood build --release --opt 3", "memory": "Ownership / Box", "note": "Bounds/ownership checks enabled; std.tasks.PoolTasks for parallel workloads.", "repo": "https://github.com/anomalyco/blood"},
     "ocaml": {"name": "OCaml", "ext": "ml", "tier": "Native AOT", "flags": "ocamlopt -O2 -nodynlink", "memory": "GC (OCaml 5 domains)", "note": "Allocates distinct tree nodes at every depth; Domain.spawn for parallel workloads.", "repo": "https://github.com/ocaml/ocaml"},
     "rb": {"name": "Ruby", "ext": "rb", "tier": "Scripting", "flags": "ruby --yjit --yjit-call-threshold=1", "memory": "GC (+YJIT)", "note": "Startup and YJIT included; Process.fork workers for MT; size is script only.", "repo": "https://github.com/ruby/ruby"},
@@ -131,6 +131,7 @@ def ingest_passes(ingest_dir: Path) -> dict:
 
     snapshot = {
         "schema_version": 2,
+        "build_id": "12-31-26",
         "platform": cold[0]["platform"],
         "cpu": cold[0]["cpu"],
         "passes": 3,
@@ -384,7 +385,7 @@ def build_dataset(snapshot: dict) -> dict:
             "license": "BSD-3-Clause",
         },
         "run": {
-            "build_id": snapshot.get("build_id", "12-30-26"),
+            "build_id": snapshot.get("build_id", "12-31-26"),
             "passes": snapshot["passes"],
             "cold_warmup_per_pass": snapshot["cold_warmup_per_pass"],
             "cold_runs_per_pass": snapshot["cold_runs_per_pass"],
@@ -406,7 +407,7 @@ def build_dataset(snapshot: dict) -> dict:
             "C (gcc -O3 -std=c23 -pthread -lm) is fixed as the 1.000x (Score 100.0) control in every pass and every workload.",
             "Only languages with 20/20 verified RESULT= output parity receive a rank.",
             "08_binary_trees and 20_mt_binary_trees use different memory strategies across languages: manual/RAII (C, C++, Zig, H --no-gc, Koru, Dewdrop, Mach), Box ownership (Rust, Blood, Sweat), ARC/ORC (Swift, Nim), flat index arenas (Fire), and GC/managed runtimes (HV, D, V, Go, Haskell, Dart, OCaml, Kotlin, C#, F#, Scala, TypeScript, PHP, Elixir, Ruby). Use the Compute 18 view to exclude them.",
-            "Default release flags differ in ISA and safety defaults: Rust, Go, C#, F#, Kotlin, Swift, Blood, and Sweat keep bounds checks on while C, C++, H (--no-gc), and D (-boundscheck=off) use unchecked compute indexing.",
+            "Default release flags differ in ISA and safety defaults: Sweat 1.3.0 emits 512-bit AVX-512 (%zmm) by default on the Ryzen 9 7950X host (C, C++, H, and Rust target baseline x86_64 SSE2); Rust, Go, C#, F#, Kotlin, Swift, Blood, and Sweat keep bounds checks on while C, C++, H (--no-gc), and D (-boundscheck=off) use unchecked compute indexing.",
             "HV runs inside its Dual-Plane Broker/Target seccomp-bpf + Landlock sandbox on every timed run.",
             "Reported binary sizes for C# (.dll), F# (.dll), Kotlin (.jar), Scala (.jar), Elixir (.beam), TypeScript (.ts), PHP (.php), and Ruby (.rb) exclude the shared runtime/VM.",
             "Small gaps (~1-2%) fall within run-to-run noise; inspect the 3-pass [min-max] spread before treating close ranks as distinct.",

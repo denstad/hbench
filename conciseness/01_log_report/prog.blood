@@ -52,6 +52,51 @@ fn row_before(a: Row, b: Row) -> bool {
     a.service < b.service
 }
 
+fn hex_digit(n: u8) -> u8 {
+    if (n < 10u8) { 48u8 + n } else { 87u8 + n }
+}
+
+fn escape_json(s: str) -> str {
+    let bytes = std.bytes.of_str(s)
+    let out = std.bytes.Bytes.new()
+    out.push_byte(34u8)
+    let i: u64 = 0u64
+    while (i < bytes.len()) {
+        let c: u8 = bytes[i]
+        if (c == 34u8 || c == 92u8) {
+            out.push_byte(92u8)
+            out.push_byte(c)
+        } else if (c == 8u8) {
+            out.push_byte(92u8)
+            out.push_byte(98u8)
+        } else if (c == 12u8) {
+            out.push_byte(92u8)
+            out.push_byte(102u8)
+        } else if (c == 10u8) {
+            out.push_byte(92u8)
+            out.push_byte(110u8)
+        } else if (c == 13u8) {
+            out.push_byte(92u8)
+            out.push_byte(114u8)
+        } else if (c == 9u8) {
+            out.push_byte(92u8)
+            out.push_byte(116u8)
+        } else if (c < 32u8) {
+            out.push_byte(92u8)
+            out.push_byte(117u8)
+            out.push_byte(48u8)
+            out.push_byte(48u8)
+            out.push_byte(hex_digit(c >> 4u8))
+            out.push_byte(hex_digit(c & 15u8))
+        } else {
+            out.push_byte(c)
+        }
+        i += 1u64
+    }
+    out.push_byte(34u8)
+    try { out.to_str()? } catch { std.Malformed { .. } => "\"\"" }
+}
+
 fn run_prog() -> u8 needs { std.sys.Stdio } {
     let raw_buf = std.bytes.Bytes.new()
     try {
@@ -165,7 +210,7 @@ fn run_prog() -> u8 needs { std.sys.Stdio } {
     while (oi < order.len()) {
         let r = rows[order[oi]]
         if (oi > 0u64) { out.push(",") }
-        let sname = r.service
+        let sname = escape_json(r.service)
         let rc = r.count
         let re = r.errors
         let rb = r.bytes
@@ -173,7 +218,7 @@ fn run_prog() -> u8 needs { std.sys.Stdio } {
         let ravg = r.avg_ms
         let rp95 = r.p95_ms
         let rmax = r.max_ms
-        out.push("{\"service\":\"$sname\",\"count\":$rc,\"errors\":$re,")
+        out.push("{\"service\":$sname,\"count\":$rc,\"errors\":$re,")
         out.push("\"bytes\":$rb,\"min_ms\":$rmin,\"avg_ms\":$ravg,")
         out.push("\"p95_ms\":$rp95,\"max_ms\":$rmax}")
         oi += 1u64

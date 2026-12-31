@@ -35,6 +35,31 @@ fn parse_u64(s string) ?i64 {
 	return v
 }
 
+fn escape_json(s string) string {
+	mut sb := strings.new_builder(s.len + 2)
+	sb.write_u8(`"`)
+	for c in s {
+		match c {
+			`"` { sb.write_string('\\"') }
+			`\\` { sb.write_string('\\\\') }
+			8 { sb.write_string('\\b') }
+			12 { sb.write_string('\\f') }
+			`\n` { sb.write_string('\\n') }
+			`\r` { sb.write_string('\\r') }
+			`\t` { sb.write_string('\\t') }
+			else {
+				if c < 32 {
+					sb.write_string('\\u00${c:02x}')
+				} else {
+					sb.write_u8(c)
+				}
+			}
+		}
+	}
+	sb.write_u8(`"`)
+	return sb.str()
+}
+
 fn main() {
 	raw_all := os.get_raw_lines_joined()
 	mut header_seen := false
@@ -138,7 +163,7 @@ fn main() {
 		if i > 0 {
 			sb.write_u8(`,`)
 		}
-		sb.write_string('{"service":"${r.service}","count":${r.count},"errors":${r.errors},')
+		sb.write_string('{"service":${escape_json(r.service)},"count":${r.count},"errors":${r.errors},')
 		sb.write_string('"bytes":${r.bytes},"min_ms":${r.min_ms},"avg_ms":${r.avg_ms},')
 		sb.write_string('"p95_ms":${r.p95_ms},"max_ms":${r.max_ms}}')
 	}

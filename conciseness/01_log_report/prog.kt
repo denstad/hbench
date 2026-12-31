@@ -18,6 +18,23 @@ private data class Row(
 private fun parseU64(s: String): Long? =
     if (s.isNotEmpty() && s.all { it in '0'..'9' }) s.toLongOrNull() else null
 
+private fun escapeJson(s: String): String = buildString(s.length + 2) {
+    append('"')
+    for (c in s) {
+        when (c) {
+            '"' -> append("\\\"")
+            '\\' -> append("\\\\")
+            '\b' -> append("\\b")
+            '\u000C' -> append("\\f")
+            '\n' -> append("\\n")
+            '\r' -> append("\\r")
+            '\t' -> append("\\t")
+            else -> if (c.code < 0x20) append("\\u%04x".format(c.code)) else append(c)
+        }
+    }
+    append('"')
+}
+
 fun main() {
     var headerSeen = false
     var matched = 0L
@@ -73,7 +90,7 @@ fun main() {
     )
 
     val servicesJson = rows.joinToString(",") { r ->
-        """{"service":"${r.service}","count":${r.count},"errors":${r.errors},""" +
+        """{"service":${escapeJson(r.service)},"count":${r.count},"errors":${r.errors},""" +
             """"bytes":${r.bytes},"min_ms":${r.minMs},"avg_ms":${r.avgMs},""" +
             """"p95_ms":${r.p95Ms},"max_ms":${r.maxMs}}"""
     }

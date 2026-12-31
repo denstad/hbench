@@ -32,6 +32,29 @@ object Prog {
     v
   }
 
+  private def escapeJson(s: String): String = {
+    val sb = new StringBuilder(s.length + 2)
+    sb.append('"')
+    var i = 0
+    while (i < s.length) {
+      val c = s.charAt(i)
+      c match {
+        case '"'  => sb.append("\\\"")
+        case '\\' => sb.append("\\\\")
+        case '\b' => sb.append("\\b")
+        case '\f' => sb.append("\\f")
+        case '\n' => sb.append("\\n")
+        case '\r' => sb.append("\\r")
+        case '\t' => sb.append("\\t")
+        case x if x < 0x20 => sb.append(f"\\u${x.toInt}%04x")
+        case x => sb.append(x)
+      }
+      i += 1
+    }
+    sb.append('"')
+    sb.toString
+  }
+
   def main(args: Array[String]): Unit = {
     var headerSeen = false
     var matched = 0L
@@ -88,7 +111,7 @@ object Prog {
     while (i < rows.length) {
       val r = rows(i)
       if (i > 0) sb.append(',')
-      sb.append(s"""{"service":"${r.service}","count":${r.count},"errors":${r.errors},""")
+      sb.append(s"""{"service":${escapeJson(r.service)},"count":${r.count},"errors":${r.errors},""")
       sb.append(s""""bytes":${r.bytes},"min_ms":${r.minMs},"avg_ms":${r.avgMs},""")
       sb.append(s""""p95_ms":${r.p95Ms},"max_ms":${r.maxMs}}""")
       i += 1

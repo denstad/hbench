@@ -33,6 +33,27 @@ fn rowLess(_: void, a: Row, b: Row) bool {
     return std.mem.order(u8, a.service, b.service) == .lt;
 }
 
+fn appendJsonStr(out: *std.ArrayList(u8), alloc: std.mem.Allocator, s: []const u8) !void {
+    try out.append(alloc, '"');
+    var hex: [6]u8 = undefined;
+    for (s) |c| {
+        switch (c) {
+            '"' => try out.appendSlice(alloc, "\\\""),
+            '\\' => try out.appendSlice(alloc, "\\\\"),
+            0x08 => try out.appendSlice(alloc, "\\b"),
+            0x0c => try out.appendSlice(alloc, "\\f"),
+            '\n' => try out.appendSlice(alloc, "\\n"),
+            '\r' => try out.appendSlice(alloc, "\\r"),
+            '\t' => try out.appendSlice(alloc, "\\t"),
+            0x00...0x07, 0x0b, 0x0e...0x1f => {
+                try out.appendSlice(alloc, try std.fmt.bufPrint(&hex, "\\u{x:0>4}", .{c}));
+            },
+            else => try out.append(alloc, c),
+        }
+    }
+    try out.append(alloc, '"');
+}
+
 pub fn main() !void {
     const alloc = std.heap.smp_allocator;
     const io = std.Io.Threaded.global_single_threaded.io();
@@ -132,11 +153,13 @@ pub fn main() !void {
     ));
     for (rows.items, 0..) |r, i| {
         if (i > 0) try out.append(alloc, ',');
+        try out.appendSlice(alloc, "{\"service\":");
+        try appendJsonStr(&out, alloc, r.service);
         try out.appendSlice(alloc, try std.fmt.bufPrint(
             &tmp,
-            "{{\"service\":\"{s}\",\"count\":{d},\"errors\":{d},\"bytes\":{d}," ++
+            ",\"count\":{d},\"errors\":{d},\"bytes\":{d}," ++
                 "\"min_ms\":{d},\"avg_ms\":{d},\"p95_ms\":{d},\"max_ms\":{d}}}",
-            .{ r.service, r.count, r.errors, r.bytes, r.min_ms, r.avg_ms, r.p95_ms, r.max_ms },
+            .{ r.count, r.errors, r.bytes, r.min_ms, r.avg_ms, r.p95_ms, r.max_ms },
         ));
     }
     try out.appendSlice(alloc, "]}\n");

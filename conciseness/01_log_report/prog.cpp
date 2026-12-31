@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cstdint>
+#include <cstdio>
 #include <iostream>
 #include <map>
 #include <string>
@@ -33,6 +34,27 @@ static std::string trim(const std::string &s) {
     while (a < b && std::isspace(static_cast<unsigned char>(s[a]))) a++;
     while (b > a && std::isspace(static_cast<unsigned char>(s[b - 1]))) b--;
     return s.substr(a, b - a);
+}
+
+static std::string escape_json(const std::string &s) {
+    std::string out = "\"";
+    for (unsigned char c : s) {
+        if (c == '"' || c == '\\') { out.push_back('\\'); out.push_back(static_cast<char>(c)); }
+        else if (c == '\b') out += "\\b";
+        else if (c == '\f') out += "\\f";
+        else if (c == '\n') out += "\\n";
+        else if (c == '\r') out += "\\r";
+        else if (c == '\t') out += "\\t";
+        else if (c < 0x20) {
+            char buf[8];
+            std::snprintf(buf, sizeof(buf), "\\u%04x", c);
+            out += buf;
+        } else {
+            out.push_back(static_cast<char>(c));
+        }
+    }
+    out.push_back('"');
+    return out;
 }
 
 int main() {
@@ -101,7 +123,7 @@ int main() {
     for (size_t i = 0; i < rows.size(); i++) {
         const auto &r = rows[i];
         if (i > 0) std::cout << ',';
-        std::cout << "{\"service\":\"" << r.service << "\",\"count\":" << r.count
+        std::cout << "{\"service\":" << escape_json(r.service) << ",\"count\":" << r.count
                   << ",\"errors\":" << r.errors << ",\"bytes\":" << r.bytes
                   << ",\"min_ms\":" << r.min_ms << ",\"avg_ms\":" << r.avg_ms
                   << ",\"p95_ms\":" << r.p95_ms << ",\"max_ms\":" << r.max_ms << '}';

@@ -1,5 +1,7 @@
 open System
 open System.Collections.Generic
+open System.Text.Encodings.Web
+open System.Text.Json
 
 type Acc =
     { mutable Errors: int64
@@ -51,6 +53,8 @@ for raw in lines do
                 | _ -> malformed <- malformed + 1L
             | _ -> malformed <- malformed + 1L
 
+let jsonOpts = JsonSerializerOptions(Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping)
+
 let services =
     groups
     |> Seq.map (fun kv ->
@@ -62,8 +66,8 @@ let services =
     |> Seq.sortBy (fun (svc, _, errs, _, _, _, p95, _) -> (-errs, -p95, svc))
     |> Seq.map (fun (svc, cnt, errs, bytes, minMs, avgMs, p95Ms, maxMs) ->
         sprintf
-            "{\"service\":\"%s\",\"count\":%d,\"errors\":%d,\"bytes\":%d,\"min_ms\":%d,\"avg_ms\":%d,\"p95_ms\":%d,\"max_ms\":%d}"
-            svc cnt errs bytes minMs avgMs p95Ms maxMs)
+            "{\"service\":%s,\"count\":%d,\"errors\":%d,\"bytes\":%d,\"min_ms\":%d,\"avg_ms\":%d,\"p95_ms\":%d,\"max_ms\":%d}"
+            (JsonSerializer.Serialize(svc, jsonOpts)) cnt errs bytes minMs avgMs p95Ms maxMs)
     |> String.concat ","
 
 printfn

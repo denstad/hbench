@@ -291,7 +291,7 @@ def discover_tasks(only: list[str] | None) -> list[Path]:
     return tasks
 
 
-def run_task(task_dir: Path, langs: list[str], specs: dict[str, dict]) -> dict:
+def run_task(task_dir: Path, langs: list[str], specs: dict[str, dict], check_edges: bool = True) -> dict:
     input_text = (task_dir / "input.csv").read_text(encoding="utf-8")
     expected = (task_dir / "expected.txt").read_text(encoding="utf-8").strip()
     out_dir = BUILD_DIR / task_dir.name
@@ -348,6 +348,29 @@ def run_task(task_dir: Path, langs: list[str], specs: dict[str, dict]) -> dict:
                 f"  expected: {expected[:120]}\n"
                 f"  actual:   {actual[:120]}"
             )
+        if check_edges and ok:
+            edge_in = task_dir / "edge_input.csv"
+            edge_exp = task_dir / "edge_expected.txt"
+            if edge_in.is_file() and edge_exp.is_file():
+                e_exp = edge_exp.read_text(encoding="utf-8").strip()
+                e_proc = subprocess.run(
+                    run_cmd,
+                    input=edge_in.read_text(encoding="utf-8"),
+                    env=env,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                    text=True,
+                    timeout=60,
+                )
+                e_lines = [ln.strip() for ln in e_proc.stdout.splitlines() if ln.strip()]
+                e_act = e_lines[-1] if len(e_lines) == 1 else (f"<got {len(e_lines)} lines: {e_lines[:2]}>")
+                if e_proc.returncode != 0 or e_act != e_exp:
+                    ok = False
+                    failures.append(
+                        f"{lid}: edge parity failed (rc={e_proc.returncode}, stderr={e_proc.stderr.strip()[:120]!r})\n"
+                        f"  expected: {e_exp[:120]}\n"
+                        f"  actual:   {e_act[:120]}"
+                    )
 
         entries.append({
             "id": lid,
@@ -401,10 +424,12 @@ def print_table(task_result: dict) -> None:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description="Verify and rank equal-program code conciseness across languages.")
-    ap.add_argument("--langs", default=None, help="Comma-separated language IDs (default: all 20)")
+    ap.add_argument("--langs", default=None, help="Comma-separated language IDs (default: all 28)")
     ap.add_argument("--only", default=None, help="Comma-separated task IDs (default: all tasks in conciseness/)")
     ap.add_argument("--cc", default="gcc", help="C compiler (default: gcc)")
     ap.add_argument("--check-only", action="store_true", help="Verify parity and print metrics without writing JSON")
+    ap.add_argument("--check-edges", dest="check_edges", action="store_true", default=True, help="Verify edge_input.csv against edge_expected.txt (enabled by default)")
+    ap.add_argument("--no-check-edges", dest="check_edges", action="store_false", help="Skip edge_input.csv verification")
     ap.add_argument("--json", type=Path, default=None, help="Write JSON results to this path")
     args = ap.parse_args()
 
@@ -424,7 +449,7 @@ def main() -> int:
     all_tasks = []
     all_failures: list[str] = []
     for t in tasks:
-        res = run_task(t, langs, specs)
+        res = run_task(t, langs, specs, check_edges=args.check_edges)
         print_table(res)
         all_tasks.append({k: v for k, v in res.items() if k != "failures"})
         all_failures.extend(res["failures"])
@@ -438,7 +463,7 @@ def main() -> int:
                 "Standard idiomatic formatting only (no semicolon packing or code-golf tricks).",
                 "SLOC counts non-blank lines after stripping language-specific comments.",
                 "Non-whitespace bytes and lexical tokens are computed on comment-stripped source.",
-                "Every program reads input.csv from stdin and must match expected.txt byte-for-byte.",
+                "Every program reads input.csv (and edge_input.csv when present) from stdin and must match expected output byte-for-byte.",
             ],
             "tasks": all_tasks,
         }

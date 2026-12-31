@@ -2,9 +2,12 @@
 
 All notable changes and recorded benchmark samples for `hbench` are documented in this file.
 
-## [Unreleased]
+## [0.6.3] - 2026-12-31
 
 ### Changed
+- **Build `12-31-26` 28-language dataset (`results/3pass_20lang.json`, `results/memory_20lang.json`, `results/conciseness.json`, `site/src/data/benchmarks.json`, `site/public/data.json`, `BENCHMARKS.md`):** Re-measured all 28 active languages across 3 interleaved cold passes (`1` warmup + `3` timed runs/pass, `5,040` samples), 3 steady-state passes for C, H, and HV (`2` warmups + `5` timed runs/pass, `900` samples), Peak RSS memory (`3` interleaved runs/cell, `1,680` observations), equal-program conciseness (`28/28` pass with Sweat `1.3.0` at `63` SLOC and updated C reference at `164` SLOC), and fresh cold compile-time/binary-size metadata using `gcc`/`g++ 16.2.0` (`-std=c23`/`-std=c++26`), `hlc 0.5.5 --no-gc`, `hvc 0.1.2`, `blood 0.0.28`, `sweat 1.3.0`, `ocaml 5.5.2`, `ruby 4.1.0 +YJIT +PRISM`, and `php 8.6.1`.
+- Fixed `conciseness/01_log_report/prog.c` (dynamic line reading, dynamic service names, and JSON escaping for `service`), added JSON escaping across the remaining conciseness ports (plus dynamic line reading in `prog.mach`), updated `conciseness/01_log_report/SPEC.md`, and added `edge_input.csv` / `edge_expected.txt` enforced by default in `scripts/conciseness.py` (`28/28` pass; addresses #4).
+- Updated `scripts/build_site_data.py` to record `build_id: "12-31-26"` and document Sweat `1.3.0`'s default 512-bit AVX-512 (`%zmm`) codegen on AVX-512 `x86_64` hosts (vs baseline `x86_64` SSE2 in C, C++, H, and Rust), updated `site/src/layouts/Base.astro` to display `benchmarksData.run.build_id` dynamically in the footer and show a site-wide disclaimer banner inviting visitors to report bugs on GitHub, and added per-language themed backgrounds and accents on `/languages/<id>/` detail pages (`site/src/pages/languages/[id].astro`, `site/src/layouts/Base.astro`, `site/src/styles/global.css`) in light and dark mode.
 - **Suite maintenance & docs:** Updated active runner, Levenshtein GUI, test suite, and live site dataset (`28` languages, `560` source files) while keeping historical `results/archive/` snapshots and assets intact. Updated [METHODOLOGY.md](METHODOLOGY.md) sample counts and noted in [README.md](README.md) that languages are pulled from their `main` branch or latest public release updates. Updated site UI assets.
 
 ### Added

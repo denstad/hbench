@@ -12,6 +12,37 @@ def trimEnd(s: Bytes, a: u64): u64 := {
   j
 }
 
+def hexDigit(n: u64): u64 := if n < 10 then 48 +% n else 87 +% n
+
+def pushJsonEscaped(out: ByteBuf, s: Bytes): ByteBuf := {
+  push(out, '"');
+  for i in 0..len(s) {
+    let c := at(s, i);
+    if c = '"' || c = '\\' {
+      push(out, '\\');
+      push(out, c);
+    } else if c = 8 {
+      append(out, "\\b");
+    } else if c = 12 {
+      append(out, "\\f");
+    } else if c = 10 {
+      append(out, "\\n");
+    } else if c = 13 {
+      append(out, "\\r");
+    } else if c = 9 {
+      append(out, "\\t");
+    } else if c < 32 {
+      append(out, "\\u00");
+      push(out, hexDigit(c / 16));
+      push(out, hexDigit(c % 16));
+    } else {
+      push(out, c);
+    }
+  }
+  push(out, '"');
+  out
+}
+
 def main(): u64 uses [Io] := {
   let input := readStdin();
   let headerSeen := false;
@@ -121,9 +152,10 @@ def main(): u64 uses [Io] := {
     let ridx := item(rows, i *% 4 +% 2);
     let ent := item(rows, i *% 4 +% 3);
     let base := ridx *% 7;
-    append(out, "{\"service\":\"");
-    pushKey(out, svcs, ent);
-    append(out, f"\",\"count\":{item(stats, base)},\"errors\":{item(stats, base +% 1)},");
+    append(out, "{\"service\":");
+    let kname := svcs[mapKey(svcs, ent)..mapKeyEnd(svcs, ent)];
+    out := pushJsonEscaped(out, kname);
+    append(out, f",\"count\":{item(stats, base)},\"errors\":{item(stats, base +% 1)},");
     append(out, f"\"bytes\":{item(stats, base +% 2)},\"min_ms\":{item(stats, base +% 3)},");
     append(out, f"\"avg_ms\":{item(stats, base +% 4)},\"p95_ms\":{item(stats, base +% 5)},");
     append(out, f"\"max_ms\":{item(stats, base +% 6)}}}");

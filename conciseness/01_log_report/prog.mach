@@ -3,7 +3,8 @@ use std.allocator.page;
 use std.collections.sort;
 use std.collections.vector;
 use std.collections.vector.Vector;
-use std.input;
+use std.io.reader;
+use std.io.stream;
 use std.print;
 use std.runtime;
 use std.text.string.str_dup;
@@ -72,6 +73,51 @@ fun find_or_add(svcs: *Vector[Service], a: *A.Allocator, name: str) *Service {
     ret ?svcs.data[svcs.len - 1];
 }
 
+fun hex_digit(n: u8) u8 {
+    if (n < 10) { ret '0' + n; }
+    ret 'a' + (n - 10);
+}
+
+fun print_json_str(s: str) {
+    print.print("\"");
+    var i: usize = 0;
+    var ch: [2]u8;
+    ch[1] = 0;
+    var uesc: [7]u8;
+    uesc[0] = '\\';
+    uesc[1] = 'u';
+    uesc[2] = '0';
+    uesc[3] = '0';
+    uesc[6] = 0;
+    for (s[i] != 0) {
+        val c: u8 = s[i];
+        if (c == '"') {
+            print.print("\\\"");
+        } or (c == '\\') {
+            print.print("\\\\");
+        } or (c == 8) {
+            print.print("\\b");
+        } or (c == 12) {
+            print.print("\\f");
+        } or (c == 10) {
+            print.print("\\n");
+        } or (c == 13) {
+            print.print("\\r");
+        } or (c == 9) {
+            print.print("\\t");
+        } or (c < 32) {
+            uesc[4] = hex_digit(c / 16);
+            uesc[5] = hex_digit(c % 16);
+            print.print(?uesc[0]);
+        } or {
+            ch[0] = c;
+            print.print(?ch[0]);
+        }
+        i = i + 1;
+    }
+    print.print("\"");
+}
+
 #[symbol("main")]
 fun main(argc: i64, argv: **u8) i64 {
     var a:    A.Allocator;
@@ -89,23 +135,33 @@ fun main(argc: i64, argv: **u8) i64 {
         vector.dnit[Service](?svcs);
     }
 
-    var buf:         [4096]u8;
-    var header_seen: bool = false;
-    var matched:     i64  = 0;
-    var filtered:    i64  = 0;
-    var malformed:   i64  = 0;
+    var r:   reader.Reader = stream.reader(stream.STDIN);
+    val got: res[Vector[u8], reader.ReadError] = reader.read_all(?a, ?r);
+    if (sel got.err) { ret 1; }
+    var raw: Vector[u8] = got.ok;
+    fin { vector.dnit[u8](?raw); }
+    val zpush: res[usize, A.Error] = vector.push[u8](?raw, 0);
+    if (sel zpush.err) { ret 1; }
 
-    for {
-        val got: res[usize, input.InputError] = input.read_line(?buf[0], 4096);
-        if (sel got.err) { brk; }
+    val total:       usize = raw.len - 1;
+    var pos:         usize = 0;
+    var header_seen: bool  = false;
+    var matched:     i64   = 0;
+    var filtered:    i64   = 0;
+    var malformed:   i64   = 0;
 
-        var start: usize = 0;
-        var end:   usize = got.ok;
-        for (start < end && char_is_space(buf[start])) { start = start + 1; }
-        for (end > start && char_is_space(buf[end - 1])) { end = end - 1; }
-        buf[end] = 0;
+    for (pos < total) {
+        var line_end: usize = pos;
+        for (line_end < total && raw.data[line_end] != '\n') { line_end = line_end + 1; }
+        var start: usize = pos;
+        var end:   usize = line_end;
+        pos = line_end;
+        if (pos < total) { pos = pos + 1; }
+        for (start < end && char_is_space(raw.data[start])) { start = start + 1; }
+        for (end > start && char_is_space(raw.data[end - 1])) { end = end - 1; }
+        raw.data[end] = 0;
 
-        val line: str = ?buf[start];
+        val line: str = ?raw.data[start];
         if (start == end || line[0] == '#') { cnt; }
         if (!header_seen && str_equals(line, "ts,env,service,path,status,latency_ms,bytes")) {
             header_seen = true;
@@ -116,13 +172,13 @@ fun main(argc: i64, argv: **u8) i64 {
         var nf:     usize = 0;
         var cur:    usize = start;
         for (nf < 8) {
-            fields[nf] = ?buf[cur];
+            fields[nf] = ?raw.data[cur];
             nf         = nf + 1;
-            var pos: usize = cur;
-            for (pos < end && buf[pos] != ',') { pos = pos + 1; }
-            if (pos == end) { brk; }
-            buf[pos] = 0;
-            cur      = pos + 1;
+            var fpos: usize = cur;
+            for (fpos < end && raw.data[fpos] != ',') { fpos = fpos + 1; }
+            if (fpos == end) { brk; }
+            raw.data[fpos] = 0;
+            cur            = fpos + 1;
         }
 
         var ts:     i64 = 0;
@@ -182,9 +238,11 @@ fun main(argc: i64, argv: **u8) i64 {
     for (i < svcs.len) {
         val s: *Service = ?svcs.data[i];
         if (i > 0) { print.print(","); }
+        print.print("{\"service\":");
+        print_json_str(s.name);
         print.printf(
-            "{{\"service\":\"{}\",\"count\":{},\"errors\":{},\"bytes\":{},\"min_ms\":{},\"avg_ms\":{},\"p95_ms\":{},\"max_ms\":{}}}",
-            s.name, s.count, s.errors, s.bytes, s.min_ms, s.avg_ms, s.p95_ms, s.max_ms,
+            ",\"count\":{},\"errors\":{},\"bytes\":{},\"min_ms\":{},\"avg_ms\":{},\"p95_ms\":{},\"max_ms\":{}}}",
+            s.count, s.errors, s.bytes, s.min_ms, s.avg_ms, s.p95_ms, s.max_ms,
         );
         i = i + 1;
     }

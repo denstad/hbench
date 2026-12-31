@@ -28,6 +28,25 @@ let parse_u64 s =
     in
     loop 0 0
 
+let escape_json s =
+  let b = Buffer.create (String.length s + 2) in
+  Buffer.add_char b '"';
+  String.iter
+    (fun c ->
+      match c with
+      | '"' -> Buffer.add_string b "\\\""
+      | '\\' -> Buffer.add_string b "\\\\"
+      | '\b' -> Buffer.add_string b "\\b"
+      | '\x0c' -> Buffer.add_string b "\\f"
+      | '\n' -> Buffer.add_string b "\\n"
+      | '\r' -> Buffer.add_string b "\\r"
+      | '\t' -> Buffer.add_string b "\\t"
+      | x when Char.code x < 0x20 -> Buffer.add_string b (Printf.sprintf "\\u%04x" (Char.code x))
+      | x -> Buffer.add_char b x)
+    s;
+  Buffer.add_char b '"';
+  Buffer.contents b
+
 let () =
   let header_seen = ref false in
   let matched = ref 0 in
@@ -99,7 +118,7 @@ let () =
     (fun i r ->
       if i > 0 then print_char ',';
       Printf.printf
-        "{\"service\":\"%s\",\"count\":%d,\"errors\":%d,\"bytes\":%d,\"min_ms\":%d,\"avg_ms\":%d,\"p95_ms\":%d,\"max_ms\":%d}"
-        r.service r.count r.errors r.bytes r.min_ms r.avg_ms r.p95_ms r.max_ms)
+        "{\"service\":%s,\"count\":%d,\"errors\":%d,\"bytes\":%d,\"min_ms\":%d,\"avg_ms\":%d,\"p95_ms\":%d,\"max_ms\":%d}"
+        (escape_json r.service) r.count r.errors r.bytes r.min_ms r.avg_ms r.p95_ms r.max_ms)
     rows;
   print_endline "]}"

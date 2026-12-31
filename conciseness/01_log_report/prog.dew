@@ -35,6 +35,40 @@ fn write_kv(w: &Writer, prefix: String, val: U64) -> Unit {
     let _ = w.write_dec_u64(val);
 }
 
+fn hex_digit(n: U8) -> U8 {
+    if n < 10u8 { 48u8 + n } else { 87u8 + n }
+}
+
+fn write_json_slice(w: &Writer, raw: &Array<U8>, start: U32, end: U32) -> Unit {
+    let _ = w.write_byte(b'"');
+    var i = start;
+    while i < end {
+        let c = raw[i];
+        if c == b'"' || c == b'\\' {
+            let _ = w.write_byte(b'\\');
+            let _ = w.write_byte(c);
+        } else if c == 8u8 {
+            let _ = w.write_str("\\b");
+        } else if c == 12u8 {
+            let _ = w.write_str("\\f");
+        } else if c == 10u8 {
+            let _ = w.write_str("\\n");
+        } else if c == 13u8 {
+            let _ = w.write_str("\\r");
+        } else if c == 9u8 {
+            let _ = w.write_str("\\t");
+        } else if c < 32u8 {
+            let _ = w.write_str("\\u00");
+            let _ = w.write_byte(hex_digit(c / 16u8));
+            let _ = w.write_byte(hex_digit(c % 16u8));
+        } else {
+            let _ = w.write_byte(c);
+        }
+        i = i + 1u32;
+    }
+    let _ = w.write_byte(b'"');
+}
+
 pub fn main() -> I32 {
     let raw: Array<U8> = [];
     if read_in_all(&raw, 16777216u32) is Err(_) { return 1i32; }
@@ -179,9 +213,9 @@ pub fn main() -> I32 {
     while si < nsvcs {
         let svc = services[si];
         if si > 0u32 { let _ = w.write_byte(b','); }
-        let _ = w.write_str("{\"service\":\"");
-        let _ = w.write_slice(&raw, svc.name_start, svc.name_end - svc.name_start);
-        write_kv(&w, "\",\"count\":", svc.count);
+        let _ = w.write_str("{\"service\":");
+        write_json_slice(&w, &raw, svc.name_start, svc.name_end);
+        write_kv(&w, ",\"count\":", svc.count);
         write_kv(&w, ",\"errors\":", svc.errors);
         write_kv(&w, ",\"bytes\":", svc.bytes);
         write_kv(&w, ",\"min_ms\":", svc.min_ms);

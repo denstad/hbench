@@ -5,7 +5,7 @@
 #include <string.h>
 
 typedef struct {
-    char name[64];
+    char *name;
     int64_t count;
     int64_t errors;
     int64_t bytes;
@@ -43,6 +43,37 @@ static int cmp_service(const void *a, const void *b) {
     return strcmp(x->name, y->name);
 }
 
+static char *read_line(FILE *fp, char **buf, size_t *cap) {
+    size_t len = 0;
+    int ch;
+    while ((ch = fgetc(fp)) != EOF) {
+        if (len + 2 > *cap) {
+            *cap = *cap ? (*cap * 2) : 256;
+            *buf = (char *)realloc(*buf, *cap);
+        }
+        (*buf)[len++] = (char)ch;
+        if (ch == '\n') break;
+    }
+    if (len == 0) return NULL;
+    (*buf)[len] = '\0';
+    return *buf;
+}
+
+static void print_json_str(const char *s) {
+    putchar('"');
+    for (const unsigned char *p = (const unsigned char *)s; *p; p++) {
+        if (*p == '"' || *p == '\\') printf("\\%c", *p);
+        else if (*p == '\b') fputs("\\b", stdout);
+        else if (*p == '\f') fputs("\\f", stdout);
+        else if (*p == '\n') fputs("\\n", stdout);
+        else if (*p == '\r') fputs("\\r", stdout);
+        else if (*p == '\t') fputs("\\t", stdout);
+        else if (*p < 0x20) printf("\\u%04x", *p);
+        else putchar(*p);
+    }
+    putchar('"');
+}
+
 static Service *find_or_add(Service **arr, size_t *len, size_t *cap, const char *name) {
     for (size_t i = 0; i < *len; i++) {
         if (strcmp((*arr)[i].name, name) == 0) return &(*arr)[i];
@@ -53,18 +84,21 @@ static Service *find_or_add(Service **arr, size_t *len, size_t *cap, const char 
     }
     Service *s = &(*arr)[(*len)++];
     memset(s, 0, sizeof(*s));
-    strncpy(s->name, name, sizeof(s->name) - 1);
+    size_t nlen = strlen(name);
+    s->name = (char *)malloc(nlen + 1);
+    memcpy(s->name, name, nlen + 1);
     return s;
 }
 
 int main(void) {
-    char line[4096];
+    char *line = NULL;
+    size_t line_cap = 0;
     int header_seen = 0;
     int64_t matched = 0, filtered = 0, malformed = 0;
     Service *svcs = NULL;
     size_t nsvcs = 0, csvcs = 0;
 
-    while (fgets(line, sizeof(line), stdin)) {
+    while (read_line(stdin, &line, &line_cap)) {
         char *p = line;
         while (*p && isspace((unsigned char)*p)) p++;
         size_t len = strlen(p);
@@ -127,14 +161,18 @@ int main(void) {
            (long long)matched, (long long)filtered, (long long)malformed);
     for (size_t i = 0; i < nsvcs; i++) {
         Service *s = &svcs[i];
-        printf("%s{\"service\":\"%s\",\"count\":%lld,\"errors\":%lld,\"bytes\":%lld,"
+        printf("%s{\"service\":", i ? "," : "");
+        print_json_str(s->name);
+        printf(",\"count\":%lld,\"errors\":%lld,\"bytes\":%lld,"
                "\"min_ms\":%lld,\"avg_ms\":%lld,\"p95_ms\":%lld,\"max_ms\":%lld}",
-               i ? "," : "", s->name, (long long)s->count, (long long)s->errors,
+               (long long)s->count, (long long)s->errors,
                (long long)s->bytes, (long long)s->min_ms, (long long)s->avg_ms,
                (long long)s->p95_ms, (long long)s->max_ms);
+        free(s->name);
         free(s->lats);
     }
     printf("]}\n");
+    free(line);
     free(svcs);
     return 0;
 }

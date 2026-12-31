@@ -1,3 +1,4 @@
+import "std/json" as json
 import "std/map" as maps
 import "std/str" as str
 
@@ -175,7 +176,7 @@ def main() -> I32
       out = out + ","
     end
     first = false
-    out = out + "{\"service\":\"#{r.service}\",\"count\":#{r.count},\"errors\":#{r.errors},"
+    out = out + "{\"service\":#{json.escape_json_str(r.service)},\"count\":#{r.count},\"errors\":#{r.errors},"
     out = out + "\"bytes\":#{r.bytes},\"min_ms\":#{r.min_ms},\"avg_ms\":#{r.avg_ms},"
     out = out + "\"p95_ms\":#{r.p95_ms},\"max_ms\":#{r.max_ms}}"
   end
