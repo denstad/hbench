@@ -154,8 +154,8 @@ better**:
   the timing suite (including `hlc -O3 --no-gc` for H) and must print the exact
   `RESULT=` line from `benchmarks/expected.json` on every measured run.
 - **Interleaved sampling:** Each `(language, workload)` cell takes the median
-  Peak RSS across 3 interleaved runs (`1,680` total Peak RSS observations across
-  28 languages × 20 workloads).
+  Peak RSS across 3 interleaved runs (`1,740` total Peak RSS observations across
+  29 languages × 20 workloads).
 - **C-controlled ratio (lower is better):** `C (gcc -O3)` is anchored at `1.000x`
   (`Score 100.0`) on every workload. For each language `L` and workload `w`,
   `mem_ratio(L, w) = median_rss_kib(L, w) / median_rss_kib(C, w)`, combined via

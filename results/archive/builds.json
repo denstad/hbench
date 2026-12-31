@@ -1,12 +1,29 @@
 {
   "builds": [
     {
+      "id": "v0.6.4",
+      "build_id": "01-01-27",
+      "date": "2027-01-01",
+      "title": "Build 01-01-27 (v0.6.4)",
+      "label": "Current",
+      "is_current": true,
+      "summary": "29-language suite adding C3 0.8.7 (20/20 workloads, conciseness, Peak RSS, and official MIT SVG logo) and updating H to 0.5.6 (--no-gc) and Mach to 8.28.2 across 5,220 cold samples, 900 steady samples, 1,740 Peak RSS observations, and 29/29 conciseness parity.",
+      "files": [
+        "data.json",
+        "3pass.json",
+        "memory.json",
+        "conciseness.json"
+      ],
+      "release_url": "https://github.com/hlangdev/hbench/releases/tag/v0.6.4",
+      "source_tarball_url": "https://github.com/hlangdev/hbench/archive/refs/tags/v0.6.4.tar.gz"
+    },
+    {
       "id": "v0.6.3",
       "build_id": "12-31-26",
       "date": "2026-12-31",
       "title": "Build 12-31-26 (v0.6.3)",
-      "label": "Current",
-      "is_current": true,
+      "label": "Archived",
+      "is_current": false,
       "summary": "28-language suite re-measured on updated stable toolchains (GCC 16.2.0 -std=c23/-std=c++26, H 0.5.5 --no-gc, HV 0.1.2, Blood 0.0.28, Sweat 1.3.0 with 63-SLOC conciseness port and default AVX-512 codegen noted, OCaml 5.5.2, Ruby 4.1.0 +YJIT +PRISM, and PHP 8.6.1) across 5,040 cold samples, 900 steady samples, 1,680 Peak RSS observations, and 28/28 conciseness parity.",
       "files": [
         "data.json",

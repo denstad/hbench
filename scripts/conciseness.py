@@ -26,6 +26,7 @@ import chart as bench_chart  # noqa: E402
 COMMENT_STYLE: dict[str, dict] = {
     "c":     {"line": ["//"], "block": [("/*", "*/")], "nested": False},
     "cpp":   {"line": ["//"], "block": [("/*", "*/")], "nested": False},
+    "c3":    {"line": ["//"], "block": [("/*", "*/"), ("<*", "*>")], "nested": True},
     "zig":   {"line": ["//"], "block": [], "nested": False},
     "rs":    {"line": ["//"], "block": [("/*", "*/")], "nested": True},
     "d":     {"line": ["//"], "block": [("/*", "*/"), ("/+", "+/")], "nested": True},
@@ -55,7 +56,7 @@ COMMENT_STYLE: dict[str, dict] = {
 }
 
 DEFAULT_ORDER = [
-    "c", "cpp", "zig", "rs", "d", "v", "go", "cs", "scala",
+    "c", "cpp", "c3", "zig", "rs", "d", "v", "go", "cs", "scala",
     "h", "hv", "swt", "blood", "ocaml", "rb", "php", "fire", "koru",
     "nim", "ts", "fs", "hs", "kt", "swift", "dart", "ex",
     "dew", "mach",
@@ -424,7 +425,7 @@ def print_table(task_result: dict) -> None:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description="Verify and rank equal-program code conciseness across languages.")
-    ap.add_argument("--langs", default=None, help="Comma-separated language IDs (default: all 28)")
+    ap.add_argument("--langs", default=None, help="Comma-separated language IDs (default: all 29)")
     ap.add_argument("--only", default=None, help="Comma-separated task IDs (default: all tasks in conciseness/)")
     ap.add_argument("--cc", default="gcc", help="C compiler (default: gcc)")
     ap.add_argument("--check-only", action="store_true", help="Verify parity and print metrics without writing JSON")

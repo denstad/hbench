@@ -31,6 +31,7 @@ EXCLUDED_ACTIVE_LANGS = {"aln", "metl", "lua", "cr"}
 LANG_META = {
     "c": {"name": "C", "ext": "c", "tier": "Native AOT", "flags": "gcc -O3 -std=c23 -pthread -lm", "memory": "Manual (malloc/free)", "note": "Control baseline (1.000x / 100.0). Baseline x86_64 without -march=native.", "repo": "https://github.com/gcc-mirror/gcc"},
     "cpp": {"name": "C++", "ext": "cpp", "tier": "Native AOT", "flags": "g++ -O3 -std=c++26 -pthread -lm", "memory": "Manual / RAII", "note": "C++26 with std::thread for parallel workloads.", "repo": "https://github.com/gcc-mirror/gcc"},
+    "c3": {"name": "C3", "ext": "c3", "tier": "Native AOT", "flags": "c3c compile -O3 -g0", "memory": "Manual (malloc/free)", "note": "C ABI-compatible LLVM 23 AOT language; -O3 implies --safe=no (unchecked bounds) with strict FP math and emits 256-bit AVX (%ymm, default --x86cpu=avx1, no AVX2/AVX-512/FMA); -g0 omits debug sections.", "repo": "https://github.com/c3lang/c3c"},
     "zig": {"name": "Zig", "ext": "zig", "tier": "Native AOT", "flags": "zig build-exe -O ReleaseFast", "memory": "Manual allocator", "note": "ReleaseFast native builds.", "repo": "https://github.com/ziglang/zig"},
     "rs": {"name": "Rust", "ext": "rs", "tier": "Native AOT", "flags": "rustc -C opt-level=3", "memory": "Ownership / Box", "note": "Bounds checks enabled by default.", "repo": "https://github.com/rust-lang/rust"},
     "d": {"name": "D", "ext": "d", "tier": "Native AOT", "flags": "ldc2 -O3 -release -boundscheck=off", "memory": "GC (-boundscheck=off)", "note": "LDC LLVM backend; GC contention affects 20_mt_binary_trees.", "repo": "https://github.com/ldc-developers/ldc"},
@@ -86,6 +87,7 @@ def geomean(vals: list[float]) -> float:
 
 def clean_version(raw: str) -> str:
     s = raw.strip().rstrip(":")
+    s = re.sub(r"^C3 Compiler Version:\s+", "C3 Compiler Version: ", s)
     s = re.sub(r"\s*\(ZTS zig sh: zig: command not found\)", " (ZTS)", s)
     s = re.sub(r"\b(\d+\.\d+\.\d+)\.(\d+)\b", r"\1-\2", s)
     return s
@@ -94,6 +96,11 @@ def clean_version(raw: str) -> str:
 def ingest_passes(ingest_dir: Path) -> dict:
     cold = [json.loads((ingest_dir / f"cold_pass{i}.json").read_text(encoding="utf-8")) for i in (1, 2, 3)]
     steady = [json.loads((ingest_dir / f"steady_pass{i}.json").read_text(encoding="utf-8")) for i in (1, 2, 3)]
+    res_dir = ROOT / "results"
+    prev_path = res_dir / "3pass_20lang.json"
+    prev_snap = json.loads(prev_path.read_text(encoding="utf-8")) if prev_path.is_file() else {}
+    meta_path = ingest_dir / "compile_size_meta.json"
+    ext_meta = json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.is_file() else {}
 
     benches = list(cold[0]["benchmarks"].keys())
     langs = list(cold[0]["benchmarks"][benches[0]]["timings_ms"].keys())
@@ -117,8 +124,30 @@ def ingest_passes(ingest_dir: Path) -> dict:
             cold_matrix[b][l] = round(statistics.median(samples), 3)
             cold_pass_medians[b][l] = p_meds
             t0 = cold[0]["benchmarks"][b]["timings_ms"][l]
-            compile_ms_by_lang[l].append(float(t0["compile_ms"]))
-            size_kib_by_lang[l].append(float(t0["binary_bytes"]) / 1024.0)
+            if "compile_ms" in t0:
+                compile_ms_by_lang[l].append(float(t0["compile_ms"]))
+            if "binary_bytes" in t0:
+                size_kib_by_lang[l].append(float(t0["binary_bytes"]) / 1024.0)
+
+    median_compile_ms: dict[str, float] = {}
+    median_size_kib: dict[str, float] = {}
+    for l in langs:
+        if len(compile_ms_by_lang[l]) == len(benches):
+            median_compile_ms[l] = round(statistics.median(compile_ms_by_lang[l]), 1)
+        elif l in ext_meta.get("compile_ms", {}):
+            median_compile_ms[l] = round(float(ext_meta["compile_ms"][l]), 1)
+        elif l in prev_snap.get("median_compile_ms", {}):
+            median_compile_ms[l] = round(float(prev_snap["median_compile_ms"][l]), 1)
+        else:
+            raise KeyError(f"Missing compile_ms for language '{l}'")
+        if len(size_kib_by_lang[l]) == len(benches):
+            median_size_kib[l] = round(statistics.median(size_kib_by_lang[l]), 1)
+        elif l in ext_meta.get("size_kib", {}):
+            median_size_kib[l] = round(float(ext_meta["size_kib"][l]), 1)
+        elif l in prev_snap.get("median_size_kib", {}):
+            median_size_kib[l] = round(float(prev_snap["median_size_kib"][l]), 1)
+        else:
+            raise KeyError(f"Missing binary_bytes/size_kib for language '{l}'")
 
     steady_matrix: dict[str, dict[str, float]] = {}
     for b in benches:
@@ -131,7 +160,7 @@ def ingest_passes(ingest_dir: Path) -> dict:
 
     snapshot = {
         "schema_version": 2,
-        "build_id": "12-31-26",
+        "build_id": "01-01-27",
         "platform": cold[0]["platform"],
         "cpu": cold[0]["cpu"],
         "passes": 3,
@@ -142,14 +171,13 @@ def ingest_passes(ingest_dir: Path) -> dict:
         "interleaved": bool(cold[0]["interleaved"]),
         "control_lang": "c",
         "compilers": {l: clean_version(cold[0]["compilers"][l]) for l in langs},
-        "median_compile_ms": {l: round(statistics.median(compile_ms_by_lang[l]), 1) for l in langs},
-        "median_size_kib": {l: round(statistics.median(size_kib_by_lang[l]), 1) for l in langs},
+        "median_compile_ms": median_compile_ms,
+        "median_size_kib": median_size_kib,
         "cold_matrix_ms": cold_matrix,
         "cold_pass_medians_ms": cold_pass_medians,
         "steady_langs": s_langs,
         "steady_matrix_ms": steady_matrix,
     }
-    res_dir = ROOT / "results"
     res_dir.mkdir(parents=True, exist_ok=True)
     out_path = res_dir / "3pass_20lang.json"
     out_path.write_text(json.dumps(snapshot, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
@@ -385,7 +413,7 @@ def build_dataset(snapshot: dict) -> dict:
             "license": "BSD-3-Clause",
         },
         "run": {
-            "build_id": snapshot.get("build_id", "12-31-26"),
+            "build_id": snapshot.get("build_id", "01-01-27"),
             "passes": snapshot["passes"],
             "cold_warmup_per_pass": snapshot["cold_warmup_per_pass"],
             "cold_runs_per_pass": snapshot["cold_runs_per_pass"],
@@ -407,7 +435,7 @@ def build_dataset(snapshot: dict) -> dict:
             "C (gcc -O3 -std=c23 -pthread -lm) is fixed as the 1.000x (Score 100.0) control in every pass and every workload.",
             "Only languages with 20/20 verified RESULT= output parity receive a rank.",
             "08_binary_trees and 20_mt_binary_trees use different memory strategies across languages: manual/RAII (C, C++, Zig, H --no-gc, Koru, Dewdrop, Mach), Box ownership (Rust, Blood, Sweat), ARC/ORC (Swift, Nim), flat index arenas (Fire), and GC/managed runtimes (HV, D, V, Go, Haskell, Dart, OCaml, Kotlin, C#, F#, Scala, TypeScript, PHP, Elixir, Ruby). Use the Compute 18 view to exclude them.",
-            "Default release flags differ in ISA and safety defaults: Sweat 1.3.0 emits 512-bit AVX-512 (%zmm) by default on the Ryzen 9 7950X host (C, C++, H, and Rust target baseline x86_64 SSE2); Rust, Go, C#, F#, Kotlin, Swift, Blood, and Sweat keep bounds checks on while C, C++, H (--no-gc), and D (-boundscheck=off) use unchecked compute indexing.",
+            "Default release flags differ in ISA and safety defaults: Sweat 1.3.0 emits 512-bit AVX-512 (%zmm) by default on the Ryzen 9 7950X host, and C3 0.8.7 emits 256-bit AVX (%ymm, default --x86cpu=avx1) with unchecked bounds (-O3 implies --safe=no) (C, C++, H, and Rust target baseline x86_64 SSE2); Rust, Go, C#, F#, Kotlin, Swift, Blood, and Sweat keep bounds checks on while C, C++, C3, H (--no-gc), and D (-boundscheck=off) use unchecked compute indexing.",
             "HV runs inside its Dual-Plane Broker/Target seccomp-bpf + Landlock sandbox on every timed run.",
             "Reported binary sizes for C# (.dll), F# (.dll), Kotlin (.jar), Scala (.jar), Elixir (.beam), TypeScript (.ts), PHP (.php), and Ruby (.rb) exclude the shared runtime/VM.",
             "Small gaps (~1-2%) fall within run-to-run noise; inspect the 3-pass [min-max] spread before treating close ranks as distinct.",

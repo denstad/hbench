@@ -1,30 +1,30 @@
-# hbench Synthetic Benchmarks (28 Languages)
+# hbench Synthetic Benchmarks (29 Languages)
 
 > **Disclaimer:** These are **synthetic microbenchmarks**, not real-world applications. Numbers come from one Linux `x86_64` machine (`AMD Ryzen 9 7950X`) and one toolchain snapshot; results will differ across CPUs, OSes, compiler versions, flags, and real application workloads.
 
 For harness rules and scoring details, see [`METHODOLOGY.md`](METHODOLOGY.md). Interactive tables, per-workload matrices, and control-baseline switching live at [langbench.org](https://langbench.org). Language-specific benchmark logs are maintained in:
 
-- **H** (`hlc 0.5.5`): [`hlangdev/h-lang`](https://github.com/hlangdev/h-lang) — [`BENCHMARKS.md`](https://github.com/hlangdev/h-lang/blob/main/BENCHMARKS.md)
+- **H** (`hlc 0.5.6`): [langbench.org](https://langbench.org) ([`hlangdev/h-lang`](https://github.com/hlangdev/h-lang))
 - **HV** (`hvc 0.1.2`): [`hlangdev/hv-lang`](https://github.com/hlangdev/hv-lang) — [`BENCHMARKS.md`](https://github.com/hlangdev/hv-lang/blob/main/BENCHMARKS.md)
 
 ---
 
-## Full 28-Language 3-Pass Interleaved Suite (Build `12-31-26`)
+## Full 29-Language 3-Pass Interleaved Suite (Build `01-01-27`)
 
 ### Methodology & Caveats
 
-- **Suite:** 20 synthetic workloads across **28 languages** (`01_sieve`–`15_regex_nfa` single-threaded; `16_mt_mandelbrot`–`20_mt_binary_trees` parallel).
-- **Parity check:** Every binary or script prints a deterministic `RESULT=...` checksum verified against `benchmarks/expected.json` (`20/20 exact RESULT= parity across all 28 languages`).
-- **Speed sampling:** `3` independent interleaved cold passes × (`1` warmup + `3` timed runs) = `9` timed cold samples per `(language, workload)` cell (`5,040` total cold samples), measuring full process wall-clock lifetime including startup and JIT compilation where applicable. Control baseline is `C (gcc -O3)` anchored at `1.000x` (`Score 100.0`).
-- **Memory sampling:** `python3 scripts/memory_bench.py --runs 3` across all 28 languages × 20 workloads (`1,680` Peak RSS observations) using a minimal native `vfork()` + `execvp()` + `wait4()` probe (`ru_maxrss` in KiB). Lower Peak RSS is better.
-- **Conciseness suite:** `python3 scripts/conciseness.py` on `conciseness/01_log_report` (equal CSV access-log analyzer & JSON report across all 28 languages, idiomatic formatting, 0 anti-golf warnings, exact byte-for-byte `expected.txt` parity). H uses standard `hlc -O2` for conciseness and `hlc -O3 --no-gc` for speed and memory.
+- **Suite:** 20 synthetic workloads across **29 languages** (`01_sieve`–`15_regex_nfa` single-threaded; `16_mt_mandelbrot`–`20_mt_binary_trees` parallel).
+- **Parity check:** Every binary or script prints a deterministic `RESULT=...` checksum verified against `benchmarks/expected.json` (`20/20 exact RESULT= parity across all 29 languages`).
+- **Speed sampling:** `3` independent interleaved cold passes × (`1` warmup + `3` timed runs) = `9` timed cold samples per `(language, workload)` cell (`5,220` total cold samples), measuring full process wall-clock lifetime including startup and JIT compilation where applicable. Control baseline is `C (gcc -O3)` anchored at `1.000x` (`Score 100.0`).
+- **Memory sampling:** `python3 scripts/memory_bench.py --runs 3` across all 29 languages × 20 workloads (`1,740` Peak RSS observations) using a minimal native `vfork()` + `execvp()` + `wait4()` probe (`ru_maxrss` in KiB). Lower Peak RSS is better.
+- **Conciseness suite:** `python3 scripts/conciseness.py` on `conciseness/01_log_report` (equal CSV access-log analyzer & JSON report across all 29 languages, idiomatic formatting, 0 anti-golf warnings, exact byte-for-byte `expected.txt` parity). H uses standard `hlc -O2` for conciseness and `hlc -O3 --no-gc` for speed and memory.
 - **Platform & Hardware:** `Linux x86_64`, `AMD Ryzen 9 7950X 16-Core Processor`.
 - **Limits and implementation differences:**
   - Cold runs measure full process lifetime, including startup, runtime init, and JIT warmup.
   - C (gcc -O3 -std=c23 -pthread -lm) is fixed as the 1.000x (Score 100.0) control in every pass and every workload.
   - Only languages with 20/20 verified RESULT= output parity receive a rank.
   - 08_binary_trees and 20_mt_binary_trees use different memory strategies across languages: manual/RAII (C, C++, Zig, H --no-gc, Koru, Dewdrop, Mach), Box ownership (Rust, Blood, Sweat), ARC/ORC (Swift, Nim), flat index arenas (Fire), and GC/managed runtimes (HV, D, V, Go, Haskell, Dart, OCaml, Kotlin, C#, F#, Scala, TypeScript, PHP, Elixir, Ruby). Use the Compute 18 view to exclude them.
-  - Default release flags differ in ISA and safety defaults: Sweat 1.3.0 emits 512-bit AVX-512 (%zmm) by default on the Ryzen 9 7950X host (C, C++, H, and Rust target baseline x86_64 SSE2); Rust, Go, C#, F#, Kotlin, Swift, Blood, and Sweat keep bounds checks on while C, C++, H (--no-gc), and D (-boundscheck=off) use unchecked compute indexing.
+  - Default release flags differ in ISA and safety defaults: Sweat 1.3.0 emits 512-bit AVX-512 (%zmm) by default on the Ryzen 9 7950X host, and C3 0.8.7 emits 256-bit AVX (%ymm, default --x86cpu=avx1) with unchecked bounds (-O3 implies --safe=no) (C, C++, H, and Rust target baseline x86_64 SSE2); Rust, Go, C#, F#, Kotlin, Swift, Blood, and Sweat keep bounds checks on while C, C++, C3, H (--no-gc), and D (-boundscheck=off) use unchecked compute indexing.
   - HV runs inside its Dual-Plane Broker/Target seccomp-bpf + Landlock sandbox on every timed run.
   - Reported binary sizes for C# (.dll), F# (.dll), Kotlin (.jar), Scala (.jar), Elixir (.beam), TypeScript (.ts), PHP (.php), and Ruby (.rb) exclude the shared runtime/VM.
   - Small gaps (~1-2%) fall within run-to-run noise; inspect the 3-pass [min-max] spread before treating close ranks as distinct.
@@ -35,15 +35,16 @@ For harness rules and scoring details, see [`METHODOLOGY.md`](METHODOLOGY.md). I
 | :--- | :--- | :--- |
 | **Sweat** | `sweat build --release` | `sweat 1.3.0 (self-hosted, Tase Technologies)` |
 | **Koru** | `koruc -OReleaseFast` | `koruc 0.1.7` |
-| **Zig** | `zig build-exe -O ReleaseFast` | `0.17.1` |
+| **H** | `hlc -O3 --no-gc` | `hlc 0.5.6` |
 | **HV** | `hvc build` | `hvc 0.1.2` |
-| **H** | `hlc -O3 --no-gc` | `hlc 0.5.5` |
 | **C** | `gcc -O3 -std=c23 -pthread -lm` | `gcc (GCC) 16.2.0` |
-| **C++** | `g++ -O3 -std=c++26 -pthread -lm` | `g++ (GCC) 16.2.0` |
+| **Zig** | `zig build-exe -O ReleaseFast` | `0.17.1` |
 | **Rust** | `rustc -C opt-level=3` | `rustc 1.101.0 (4fe83d837 2026-12-22)` |
+| **C++** | `g++ -O3 -std=c++26 -pthread -lm` | `g++ (GCC) 16.2.0` |
 | **Blood** | `blood build --release --opt 3` | `blood 0.0.28 (#de7e0ab5, store vintage #b6a0044a)` |
-| **Mach** | `mach build -O --no-debug` | `8.27.2` |
+| **Mach** | `mach build -O --no-debug` | `8.28.2` |
 | **Swift** | `swiftc -O` | `Swift version 6.4.4 (swift-6.4.4-RELEASE)` |
+| **C3** | `c3c compile -O3 -g0` | `C3 Compiler Version: 0.8.7` |
 | **Nim** | `nim c -d:release --threads:on` | `Nim Compiler Version 2.4.4 [Linux: amd64]` |
 | **D** | `ldc2 -O3 -release -boundscheck=off` | `LDC - the LLVM D compiler (1.43.0)` |
 | **V** | `v -prod` | `V 0.5.3 c5e0272` |
@@ -66,67 +67,69 @@ For harness rules and scoring details, see [`METHODOLOGY.md`](METHODOLOGY.md). I
 
 | Rank | Language | All 20 vs C | Score (`C=100`) | 3-Pass Spread | ST (`01`–`15`) | MT (`16`–`20`) | Compute 18 | Balanced 50/50 | Fastest in Row | Median Compile | Median Size |
 | ---: | :--- | ---: | ---: | :---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | Sweat | `0.827x` | `121.0` | `0.827x`–`0.837x` | `0.911x` | `0.617x` | `0.871x` | `0.750x` | 6 | `2.9 ms` | `20.5 KiB` |
-| 2 | Koru | `0.897x` | `111.5` | `0.899x`–`0.915x` | `0.944x` | `0.770x` | `0.911x` | `0.852x` | 5 | `8354.5 ms` | `75.7 KiB` |
-| 3 | Zig | `0.985x` | `101.5` | `0.985x`–`0.993x` | `1.026x` | `0.870x` | `1.028x` | `0.945x` | 4 | `8304.7 ms` | `3972.9 KiB` |
-| 4 | **HV (`hvc`)** | `0.987x` | `101.3` | `0.989x`–`0.997x` | `0.970x` | `1.042x` | `0.999x` | `1.005x` | 0 | `158.0 ms` | `262.4 KiB` |
-| 5 | **H (`hlc --no-gc`)** | `0.994x` | `100.6` | `0.991x`–`0.995x` | `1.000x` | `0.977x` | `0.984x` | `0.989x` | 0 | `94.4 ms` | `26.3 KiB` |
-| 6 | C | `1.000x` | `100.0` | `1.000x`–`1.000x` | `1.000x` | `1.000x` | `1.000x` | `1.000x` | 1 | `71.5 ms` | `15.8 KiB` |
-| 7 | C++ | `1.021x` | `97.9` | `1.024x`–`1.026x` | `1.027x` | `1.005x` | `1.012x` | `1.016x` | 0 | `342.1 ms` | `17.6 KiB` |
-| 8 | Rust | `1.033x` | `96.8` | `1.030x`–`1.044x` | `1.033x` | `1.032x` | `1.024x` | `1.033x` | 0 | `84.0 ms` | `4503.2 KiB` |
-| 9 | Blood | `1.038x` | `96.3` | `1.043x`–`1.050x` | `1.050x` | `1.002x` | `1.000x` | `1.026x` | 0 | `100.1 ms` | `117.3 KiB` |
-| 10 | Mach | `1.081x` | `92.5` | `1.082x`–`1.105x` | `1.081x` | `1.083x` | `1.135x` | `1.082x` | 0 | `411.7 ms` | `83.8 KiB` |
-| 11 | Swift | `1.106x` | `90.4` | `1.107x`–`1.117x` | `1.103x` | `1.116x` | `1.053x` | `1.109x` | 0 | `312.4 ms` | `23.8 KiB` |
-| 12 | Nim | `1.229x` | `81.4` | `1.196x`–`1.236x` | `1.293x` | `1.055x` | `1.389x` | `1.168x` | 1 | `282.0 ms` | `74.4 KiB` |
-| 13 | D | `1.293x` | `77.3` | `1.302x`–`1.303x` | `1.046x` | `2.446x` | `1.019x` | `1.599x` | 1 | `100.3 ms` | `627.9 KiB` |
-| 14 | V | `1.322x` | `75.6` | `1.301x`–`1.342x` | `1.260x` | `1.528x` | `1.230x` | `1.388x` | 0 | `159.1 ms` | `792.8 KiB` |
-| 15 | Go | `1.454x` | `68.8` | `1.452x`–`1.491x` | `1.416x` | `1.573x` | `1.423x` | `1.492x` | 0 | `125.2 ms` | `2310.6 KiB` |
-| 16 | Dewdrop | `1.625x` | `61.5` | `1.613x`–`1.659x` | `1.814x` | `1.170x` | `1.780x` | `1.457x` | 1 | `13.7 ms` | `166.6 KiB` |
-| 17 | Haskell | `1.694x` | `59.0` | `1.688x`–`1.706x` | `1.534x` | `2.279x` | `1.923x` | `1.870x` | 1 | `414.5 ms` | `1387.0 KiB` |
-| 18 | Dart | `1.885x` | `53.1` | `1.888x`–`1.899x` | `1.646x` | `2.831x` | `1.935x` | `2.159x` | 0 | `630.7 ms` | `6411.7 KiB` |
-| 19 | OCaml | `2.127x` | `47.0` | `2.125x`–`2.129x` | `2.155x` | `2.047x` | `2.528x` | `2.100x` | 0 | `98.2 ms` | `2750.7 KiB` |
-| 20 | Kotlin | `2.248x` | `44.5` | `2.238x`–`2.272x` | `1.863x` | `3.951x` | `2.516x` | `2.713x` | 0 | `2299.8 ms` | `5806.2 KiB` |
-| 21 | C# | `2.566x` | `39.0` | `2.579x`–`2.596x` | `2.214x` | `3.991x` | `2.527x` | `2.973x` | 0 | `362.7 ms` | `5.5 KiB` |
-| 22 | F# | `2.781x` | `36.0` | `2.778x`–`2.806x` | `2.413x` | `4.257x` | `2.753x` | `3.205x` | 0 | `648.7 ms` | `8.5 KiB` |
-| 23 | Scala | `2.928x` | `34.2` | `2.921x`–`2.957x` | `2.452x` | `4.984x` | `3.168x` | `3.496x` | 0 | `1154.7 ms` | `7.5 KiB` |
-| 24 | Fire | `3.112x` | `32.1` | `3.112x`–`3.133x` | `2.601x` | `5.328x` | `3.800x` | `3.723x` | 0 | `99.4 ms` | `40.2 KiB` |
-| 25 | TypeScript | `3.471x` | `28.8` | `3.479x`–`3.501x` | `3.041x` | `5.162x` | `3.592x` | `3.962x` | 0 | `33.9 ms` | `4.0 KiB` |
-| 26 | PHP | `7.095x` | `14.1` | `7.101x`–`7.117x` | `7.088x` | `7.117x` | `6.784x` | `7.103x` | 0 | `44.3 ms` | `3.8 KiB` |
-| 27 | Elixir | `17.605x` | `5.7` | `17.640x`–`17.867x` | `18.186x` | `15.971x` | `22.113x` | `17.042x` | 0 | `268.3 ms` | `9.4 KiB` |
-| 28 | Ruby | `20.840x` | `4.8` | `20.671x`–`21.030x` | `21.992x` | `17.736x` | `26.363x` | `19.749x` | 0 | `5.1 ms` | `2.6 KiB` |
+| 1 | Sweat | `0.819x` | `122.2` | `0.815x`–`0.830x` | `0.909x` | `0.597x` | `0.863x` | `0.737x` | 6 | `2.9 ms` | `20.6 KiB` |
+| 2 | Koru | `0.908x` | `110.2` | `0.882x`–`0.914x` | `0.964x` | `0.759x` | `0.924x` | `0.855x` | 4 | `8354.5 ms` | `75.7 KiB` |
+| 3 | **H (`hlc --no-gc`)** | `0.986x` | `101.4` | `0.981x`–`0.991x` | `0.995x` | `0.958x` | `0.980x` | `0.977x` | 0 | `95.1 ms` | `26.3 KiB` |
+| 4 | **HV (`hvc`)** | `0.992x` | `100.8` | `0.984x`–`1.006x` | `0.971x` | `1.059x` | `1.002x` | `1.014x` | 0 | `158.0 ms` | `263.3 KiB` |
+| 5 | C | `1.000x` | `100.0` | `1.000x`–`1.000x` | `1.000x` | `1.000x` | `1.000x` | `1.000x` | 0 | `71.5 ms` | `15.8 KiB` |
+| 6 | Zig | `1.004x` | `99.6` | `0.998x`–`1.012x` | `1.051x` | `0.876x` | `1.050x` | `0.959x` | 3 | `8304.7 ms` | `3972.9 KiB` |
+| 7 | Rust | `1.024x` | `97.6` | `1.023x`–`1.030x` | `1.027x` | `1.017x` | `1.017x` | `1.022x` | 0 | `84.0 ms` | `4503.2 KiB` |
+| 8 | C++ | `1.025x` | `97.6` | `1.012x`–`1.030x` | `1.025x` | `1.024x` | `1.013x` | `1.024x` | 1 | `342.1 ms` | `17.6 KiB` |
+| 9 | Blood | `1.050x` | `95.2` | `1.048x`–`1.049x` | `1.053x` | `1.042x` | `1.010x` | `1.047x` | 0 | `100.1 ms` | `117.3 KiB` |
+| 10 | Mach | `1.084x` | `92.2` | `1.070x`–`1.099x` | `1.086x` | `1.078x` | `1.133x` | `1.082x` | 0 | `147.5 ms` | `82.8 KiB` |
+| 11 | Swift | `1.119x` | `89.4` | `1.109x`–`1.129x` | `1.103x` | `1.167x` | `1.064x` | `1.135x` | 0 | `312.4 ms` | `23.8 KiB` |
+| 12 | C3 | `1.140x` | `87.7` | `1.135x`–`1.154x` | `1.129x` | `1.174x` | `1.124x` | `1.151x` | 2 | `878.6 ms` | `112.7 KiB` |
+| 13 | Nim | `1.218x` | `82.1` | `1.195x`–`1.230x` | `1.287x` | `1.033x` | `1.374x` | `1.153x` | 0 | `282.0 ms` | `74.4 KiB` |
+| 14 | D | `1.302x` | `76.8` | `1.299x`–`1.310x` | `1.046x` | `2.518x` | `1.026x` | `1.623x` | 2 | `100.3 ms` | `627.9 KiB` |
+| 15 | V | `1.327x` | `75.4` | `1.312x`–`1.341x` | `1.254x` | `1.574x` | `1.243x` | `1.405x` | 0 | `159.1 ms` | `792.8 KiB` |
+| 16 | Go | `1.465x` | `68.3` | `1.454x`–`1.462x` | `1.423x` | `1.600x` | `1.428x` | `1.509x` | 0 | `125.2 ms` | `2310.6 KiB` |
+| 17 | Dewdrop | `1.616x` | `61.9` | `1.607x`–`1.640x` | `1.801x` | `1.168x` | `1.770x` | `1.450x` | 1 | `13.7 ms` | `166.6 KiB` |
+| 18 | Haskell | `1.714x` | `58.3` | `1.696x`–`1.732x` | `1.538x` | `2.376x` | `1.955x` | `1.911x` | 1 | `414.5 ms` | `1387.0 KiB` |
+| 19 | Dart | `1.902x` | `52.6` | `1.882x`–`1.925x` | `1.638x` | `2.979x` | `1.951x` | `2.209x` | 0 | `630.7 ms` | `6411.7 KiB` |
+| 20 | OCaml | `2.131x` | `46.9` | `2.103x`–`2.144x` | `2.149x` | `2.078x` | `2.534x` | `2.113x` | 0 | `98.2 ms` | `2750.7 KiB` |
+| 21 | Kotlin | `2.274x` | `44.0` | `2.228x`–`2.300x` | `1.876x` | `4.048x` | `2.547x` | `2.756x` | 0 | `2299.8 ms` | `5806.2 KiB` |
+| 22 | C# | `2.593x` | `38.6` | `2.577x`–`2.610x` | `2.215x` | `4.156x` | `2.558x` | `3.034x` | 0 | `362.7 ms` | `5.5 KiB` |
+| 23 | F# | `2.795x` | `35.8` | `2.781x`–`2.791x` | `2.411x` | `4.354x` | `2.776x` | `3.240x` | 0 | `648.7 ms` | `8.5 KiB` |
+| 24 | Scala | `2.947x` | `33.9` | `2.916x`–`2.968x` | `2.451x` | `5.125x` | `3.188x` | `3.544x` | 0 | `1154.7 ms` | `7.5 KiB` |
+| 25 | Fire | `3.135x` | `31.9` | `3.116x`–`3.140x` | `2.596x` | `5.524x` | `3.825x` | `3.787x` | 0 | `99.4 ms` | `40.2 KiB` |
+| 26 | TypeScript | `3.512x` | `28.5` | `3.478x`–`3.533x` | `3.048x` | `5.373x` | `3.636x` | `4.047x` | 0 | `33.9 ms` | `4.0 KiB` |
+| 27 | PHP | `7.109x` | `14.1` | `7.070x`–`7.157x` | `7.075x` | `7.213x` | `6.819x` | `7.144x` | 0 | `44.3 ms` | `3.8 KiB` |
+| 28 | Elixir | `17.689x` | `5.7` | `17.604x`–`17.740x` | `18.140x` | `16.402x` | `22.189x` | `17.250x` | 0 | `268.3 ms` | `9.3 KiB` |
+| 29 | Ruby | `20.674x` | `4.8` | `20.587x`–`20.742x` | `21.759x` | `17.734x` | `26.160x` | `19.644x` | 0 | `5.1 ms` | `2.6 KiB` |
 
 ### Peak RSS Memory Footprint Rankings (`3` Interleaved Runs/Cell, Lower Is Better)
 
 | Rank | Language | All 20 vs C | Score (`C=100`) | Small Baseline | Heavy Memory | Median RSS | Max RSS | Lowest in Row |
 | ---: | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | Mach | `0.720x` | `138.8` | `0.685x` | `0.648x` | `5,028 KiB` | `104,500 KiB` | 5 |
-| 2 | Sweat | `0.741x` | `134.9` | `0.676x` | `0.696x` | `5,034 KiB` | `106,588 KiB` | 6 |
-| 3 | Koru | `0.845x` | `118.4` | `0.801x` | `0.837x` | `5,554 KiB` | `105,524 KiB` | 0 |
-| 4 | **H (`hlc --no-gc`)** | `0.932x` | `107.3` | `0.839x` | `0.970x` | `6,346 KiB` | `107,732 KiB` | 1 |
-| 5 | Nim | `0.938x` | `106.7` | `0.987x` | `0.916x` | `5,738 KiB` | `133,112 KiB` | 0 |
-| 6 | Zig | `0.965x` | `103.6` | `0.689x` | `0.839x` | `7,458 KiB` | `105,184 KiB` | 2 |
-| 7 | Fire | `0.968x` | `103.4` | `0.918x` | `1.071x` | `7,068 KiB` | `99,504 KiB` | 3 |
-| 8 | C | `1.000x` | `100.0` | `1.000x` | `1.000x` | `6,648 KiB` | `107,352 KiB` | 1 |
-| 9 | Blood | `1.000x` | `100.0` | `0.917x` | `1.044x` | `6,826 KiB` | `132,316 KiB` | 0 |
-| 10 | Rust | `1.077x` | `92.8` | `1.088x` | `1.063x` | `7,016 KiB` | `107,940 KiB` | 0 |
-| 11 | **HV (`hvc`)** | `1.084x` | `92.2` | `1.145x` | `1.076x` | `6,588 KiB` | `107,540 KiB` | 0 |
-| 12 | Dewdrop | `1.134x` | `88.2` | `0.682x` | `0.912x` | `7,956 KiB` | `104,312 KiB` | 2 |
-| 13 | D | `1.269x` | `78.8` | `1.306x` | `1.342x` | `7,348 KiB` | `155,468 KiB` | 0 |
-| 14 | C++ | `1.422x` | `70.3` | `1.798x` | `1.264x` | `8,124 KiB` | `109,172 KiB` | 0 |
-| 15 | V | `1.459x` | `68.6` | `1.558x` | `1.492x` | `8,224 KiB` | `109,796 KiB` | 0 |
-| 16 | Haskell | `2.205x` | `45.4` | `3.007x` | `1.523x` | `10,894 KiB` | `115,304 KiB` | 0 |
-| 17 | Go | `2.206x` | `45.3` | `2.753x` | `1.759x` | `13,990 KiB` | `137,412 KiB` | 0 |
-| 18 | OCaml | `2.396x` | `41.7` | `2.559x` | `1.760x` | `14,218 KiB` | `111,392 KiB` | 0 |
-| 19 | Swift | `2.429x` | `41.2` | `3.925x` | `1.922x` | `12,708 KiB` | `115,564 KiB` | 0 |
-| 20 | Dart | `2.633x` | `38.0` | `3.045x` | `2.348x` | `12,120 KiB` | `308,324 KiB` | 0 |
-| 21 | Ruby | `4.002x` | `25.0` | `8.214x` | `2.472x` | `23,494 KiB` | `187,264 KiB` | 0 |
-| 22 | C# | `6.063x` | `16.5` | `12.532x` | `4.211x` | `33,674 KiB` | `161,980 KiB` | 0 |
-| 23 | F# | `6.681x` | `15.0` | `14.424x` | `4.445x` | `38,630 KiB` | `165,872 KiB` | 0 |
-| 24 | Kotlin | `11.659x` | `8.6` | `21.861x` | `8.850x` | `64,150 KiB` | `412,824 KiB` | 0 |
-| 25 | Scala | `13.294x` | `7.5` | `26.370x` | `9.733x` | `75,534 KiB` | `418,016 KiB` | 0 |
-| 26 | TypeScript | `20.103x` | `5.0` | `30.903x` | `12.246x` | `90,190 KiB` | `786,960 KiB` | 0 |
-| 27 | Elixir | `21.542x` | `4.6` | `35.242x` | `15.885x` | `115,166 KiB` | `770,404 KiB` | 0 |
-| 28 | PHP | `23.857x` | `4.2` | `44.720x` | `14.970x` | `127,846 KiB` | `1,160,152 KiB` | 0 |
+| 1 | Mach | `0.708x` | `141.3` | `0.664x` | `0.633x` | `4,968 KiB` | `104,464 KiB` | 5 |
+| 2 | Sweat | `0.735x` | `136.0` | `0.660x` | `0.683x` | `5,064 KiB` | `106,184 KiB` | 6 |
+| 3 | Koru | `0.834x` | `119.9` | `0.765x` | `0.822x` | `5,578 KiB` | `105,696 KiB` | 1 |
+| 4 | C3 | `0.907x` | `110.3` | `0.784x` | `0.964x` | `6,442 KiB` | `107,328 KiB` | 1 |
+| 5 | **H (`hlc --no-gc`)** | `0.929x` | `107.7` | `0.820x` | `0.969x` | `6,312 KiB` | `107,256 KiB` | 0 |
+| 6 | Nim | `0.934x` | `107.1` | `0.910x` | `0.909x` | `5,672 KiB` | `133,004 KiB` | 0 |
+| 7 | Fire | `0.963x` | `103.8` | `0.939x` | `1.039x` | `7,176 KiB` | `99,496 KiB` | 3 |
+| 8 | Zig | `0.968x` | `103.4` | `0.669x` | `0.849x` | `7,486 KiB` | `105,096 KiB` | 1 |
+| 9 | Blood | `0.978x` | `102.2` | `0.931x` | `1.018x` | `6,680 KiB` | `132,116 KiB` | 0 |
+| 10 | C | `1.000x` | `100.0` | `1.000x` | `1.000x` | `6,472 KiB` | `107,664 KiB` | 0 |
+| 11 | **HV (`hvc`)** | `1.073x` | `93.2` | `1.163x` | `1.057x` | `6,636 KiB` | `107,644 KiB` | 0 |
+| 12 | Rust | `1.091x` | `91.6` | `1.118x` | `1.067x` | `7,096 KiB` | `108,312 KiB` | 0 |
+| 13 | Dewdrop | `1.142x` | `87.6` | `0.672x` | `0.900x` | `7,796 KiB` | `104,504 KiB` | 3 |
+| 14 | D | `1.281x` | `78.1` | `1.267x` | `1.342x` | `7,354 KiB` | `155,760 KiB` | 0 |
+| 15 | C++ | `1.409x` | `70.9` | `1.761x` | `1.250x` | `8,030 KiB` | `109,552 KiB` | 0 |
+| 16 | V | `1.437x` | `69.6` | `1.490x` | `1.482x` | `8,390 KiB` | `109,744 KiB` | 0 |
+| 17 | Go | `2.138x` | `46.8` | `2.679x` | `1.658x` | `13,990 KiB` | `137,340 KiB` | 0 |
+| 18 | Haskell | `2.177x` | `45.9` | `2.882x` | `1.511x` | `10,854 KiB` | `115,440 KiB` | 0 |
+| 19 | OCaml | `2.384x` | `41.9` | `2.490x` | `1.761x` | `14,324 KiB` | `111,076 KiB` | 0 |
+| 20 | Swift | `2.407x` | `41.5` | `3.787x` | `1.899x` | `12,674 KiB` | `116,420 KiB` | 0 |
+| 21 | Dart | `2.592x` | `38.6` | `2.953x` | `2.285x` | `12,074 KiB` | `307,676 KiB` | 0 |
+| 22 | Ruby | `3.951x` | `25.3` | `7.949x` | `2.436x` | `23,384 KiB` | `186,640 KiB` | 0 |
+| 23 | C# | `5.999x` | `16.7` | `12.050x` | `4.181x` | `34,062 KiB` | `162,760 KiB` | 0 |
+| 24 | F# | `6.591x` | `15.2` | `13.893x` | `4.382x` | `38,248 KiB` | `165,832 KiB` | 0 |
+| 25 | Kotlin | `11.595x` | `8.6` | `21.292x` | `8.822x` | `63,802 KiB` | `414,248 KiB` | 0 |
+| 26 | Scala | `13.232x` | `7.6` | `25.710x` | `9.681x` | `75,552 KiB` | `417,016 KiB` | 0 |
+| 27 | TypeScript | `20.045x` | `5.0` | `30.047x` | `12.313x` | `89,724 KiB` | `864,216 KiB` | 0 |
+| 28 | Elixir | `21.443x` | `4.7` | `34.081x` | `15.828x` | `114,552 KiB` | `771,304 KiB` | 0 |
+| 29 | PHP | `23.594x` | `4.2` | `43.190x` | `14.871x` | `128,484 KiB` | `1,158,220 KiB` | 0 |
 
 ### Equal-Program Code Conciseness (`conciseness/01_log_report`, Lower SLOC Is Shorter)
 
@@ -151,40 +154,41 @@ For harness rules and scoring details, see [`METHODOLOGY.md`](METHODOLOGY.md). I
 | 17 | Go | `125` | `0.76x` | `2,192` | `733` | `135` | `75` |
 | 18 | Rust | `136` | `0.83x` | `2,562` | `993` | `145` | `129` |
 | 19 | Fire | `148` | `0.90x` | `3,569` | `1,300` | `165` | `112` |
-| 20 | Koru | `152` | `0.93x` | `4,065` | `1,455` | `166` | `119` |
-| 21 | Zig | `155` | `0.94x` | `3,926` | `1,484` | `167` | `100` |
-| 22 | V | `162` | `0.99x` | `2,496` | `829` | `172` | `109` |
-| 23 | C | `164` | `1.00x` | `3,962` | `1,614` | `178` | `97` |
-| 24 | H | `168` | `1.02x` | `2,556` | `851` | `178` | `110` |
-| 25 | HV | `172` | `1.05x` | `2,682` | `947` | `185` | `110` |
-| 26 | Dewdrop | `210` | `1.28x` | `4,690` | `1,883` | `231` | `106` |
-| 27 | Blood | `225` | `1.37x` | `4,169` | `1,725` | `239` | `107` |
-| 28 | Mach | `233` | `1.42x` | `4,820` | `2,101` | `251` | `113` |
+| 20 | C3 | `149` | `0.91x` | `2,742` | `999` | `162` | `114` |
+| 21 | Koru | `152` | `0.93x` | `4,065` | `1,455` | `166` | `119` |
+| 22 | Zig | `155` | `0.94x` | `3,926` | `1,484` | `167` | `100` |
+| 23 | V | `162` | `0.99x` | `2,496` | `829` | `172` | `109` |
+| 24 | C | `164` | `1.00x` | `3,962` | `1,614` | `178` | `97` |
+| 25 | H | `168` | `1.02x` | `2,556` | `851` | `178` | `110` |
+| 26 | HV | `172` | `1.05x` | `2,682` | `947` | `185` | `110` |
+| 27 | Dewdrop | `210` | `1.28x` | `4,690` | `1,883` | `231` | `106` |
+| 28 | Blood | `225` | `1.37x` | `4,169` | `1,725` | `239` | `107` |
+| 29 | Mach | `233` | `1.42x` | `4,820` | `2,101` | `251` | `113` |
 
-### H (`0.5.5 --no-gc`) and HV (`0.1.2`) vs C Breakdown (9-Sample Medians)
+### H (`0.5.6 --no-gc`) and HV (`0.1.2`) vs C Breakdown (9-Sample Medians)
 
 | Benchmark | C (`gcc`) | H (`hlc --no-gc`) | H / C | HV (`hvc`) | HV / C | Parity Checksum |
 | :--- | ---: | ---: | ---: | ---: | ---: | :--- |
-| `01_sieve` | 71.35 ms | **71.33 ms** | `1.00x` | **68.13 ms** | `0.95x` | `RESULT=5761455:17422162` |
-| `02_nbody` | 747.47 ms | **754.79 ms** | `1.01x` | **757.47 ms** | `1.01x` | `RESULT=-169031665` |
-| `03_matmul` | 17.92 ms | **19.01 ms** | `1.06x` | **19.75 ms** | `1.10x` | `RESULT=26242188:15750000` |
-| `04_mandelbrot` | 771.23 ms | **822.64 ms** | `1.07x` | **823.08 ms** | `1.07x` | `RESULT=1594960:14681621457362101993` |
-| `05_quicksort` | 89.41 ms | **87.80 ms** | `0.98x` | **88.81 ms** | `0.99x` | `RESULT=1:19606741146561:9231308693830019223:18446737634249660920` |
-| `06_sha256` | 293.75 ms | **332.07 ms** | `1.13x` | **338.44 ms** | `1.15x` | `RESULT=52bc53846995fd9be5576e1806b9aa336ed6c8a7ca6dba6ee19ca791617d1a53` |
-| `07_hashmap` | 116.50 ms | **119.47 ms** | `1.03x` | **115.72 ms** | `0.99x` | `RESULT=1500000:1500000:5625008250000` |
-| `08_binary_trees` | 136.33 ms | **160.51 ms** | `1.18x` | **83.85 ms** | `0.62x` | `RESULT=262143:14592688:131071` |
-| `09_json_parse` | 9.47 ms | **8.89 ms** | `0.94x` | **10.19 ms** | `1.08x` | `RESULT=200000:3250000:4999950000:4999950000:66666` |
-| `10_dijkstra` | 86.02 ms | **86.86 ms** | `1.01x` | **86.28 ms** | `1.00x` | `RESULT=1301433947 4191` |
-| `11_fft` | 81.41 ms | **71.44 ms** | `0.88x` | **72.00 ms** | `0.88x` | `RESULT=3998720:789757` |
-| `12_raytrace` | 16.33 ms | **15.98 ms** | `0.98x` | **16.93 ms** | `1.04x` | `RESULT=9817260:12124669:15460613` |
-| `13_lz77` | 37.88 ms | **35.81 ms** | `0.95x` | **34.33 ms** | `0.91x` | `RESULT=1843973:6235489784869813101` |
-| `14_blake3` | 133.81 ms | **140.57 ms** | `1.05x` | **142.37 ms** | `1.06x` | `RESULT=4ec337e3aad2c0aaa15e0b62f2e7d10c41aba0c3a4fa48f439e41c686e797ca7` |
-| `15_regex_nfa` | 383.11 ms | **309.74 ms** | `0.81x` | **317.90 ms** | `0.83x` | `RESULT=99806:12534607399846086761` |
-| `16_mt_mandelbrot` | 208.11 ms | **220.16 ms** | `1.06x` | **221.59 ms** | `1.06x` | `RESULT=6380124:1738002543:16431120539883852268` |
-| `17_mt_matmul` | 19.83 ms | **17.80 ms** | `0.90x` | **18.25 ms** | `0.92x` | `RESULT=2000000:148533203` |
-| `18_mt_raytrace` | 68.29 ms | **65.92 ms** | `0.97x` | **70.63 ms** | `1.03x` | `RESULT=39265129:48494499:61838188` |
-| `19_mt_blake3` | 26.45 ms | **25.27 ms** | `0.96x` | **25.07 ms** | `0.95x` | `RESULT=7e55f4b606e0aa92765d4bddc23eedee246c3007f5f09ea69c06433f806f1d2c:4276244280556121230` |
-| `20_mt_binary_trees` | 55.78 ms | **56.79 ms** | `1.02x` | **71.41 ms** | `1.28x` | `RESULT=262143:29185376:131071` |
+| `01_sieve` | 70.65 ms | **68.00 ms** | `0.96x` | **67.39 ms** | `0.95x` | `RESULT=5761455:17422162` |
+| `02_nbody` | 745.35 ms | **752.96 ms** | `1.01x` | **752.13 ms** | `1.01x` | `RESULT=-169031665` |
+| `03_matmul` | 17.77 ms | **18.62 ms** | `1.05x` | **19.72 ms** | `1.11x` | `RESULT=26242188:15750000` |
+| `04_mandelbrot` | 768.02 ms | **821.30 ms** | `1.07x` | **822.39 ms** | `1.07x` | `RESULT=1594960:14681621457362101993` |
+| `05_quicksort` | 89.31 ms | **86.56 ms** | `0.97x` | **88.12 ms** | `0.99x` | `RESULT=1:19606741146561:9231308693830019223:18446737634249660920` |
+| `06_sha256` | 290.67 ms | **327.68 ms** | `1.13x` | **333.72 ms** | `1.15x` | `RESULT=52bc53846995fd9be5576e1806b9aa336ed6c8a7ca6dba6ee19ca791617d1a53` |
+| `07_hashmap` | 115.72 ms | **118.75 ms** | `1.03x` | **113.79 ms** | `0.98x` | `RESULT=1500000:1500000:5625008250000` |
+| `08_binary_trees` | 136.77 ms | **150.16 ms** | `1.10x` | **80.35 ms** | `0.59x` | `RESULT=262143:14592688:131071` |
+| `09_json_parse` | 9.51 ms | **9.09 ms** | `0.96x` | **10.18 ms** | `1.07x` | `RESULT=200000:3250000:4999950000:4999950000:66666` |
+| `10_dijkstra` | 82.79 ms | **85.10 ms** | `1.03x` | **84.43 ms** | `1.02x` | `RESULT=1301433947 4191` |
+| `11_fft` | 82.07 ms | **71.92 ms** | `0.88x` | **72.02 ms** | `0.88x` | `RESULT=3998720:789757` |
+| `12_raytrace` | 16.16 ms | **16.07 ms** | `0.99x` | **17.02 ms** | `1.05x` | `RESULT=9817260:12124669:15460613` |
+| `13_lz77` | 37.83 ms | **35.77 ms** | `0.95x` | **35.26 ms** | `0.93x` | `RESULT=1843973:6235489784869813101` |
+| `14_blake3` | 133.23 ms | **140.29 ms** | `1.05x` | **143.30 ms** | `1.08x` | `RESULT=4ec337e3aad2c0aaa15e0b62f2e7d10c41aba0c3a4fa48f439e41c686e797ca7` |
+| `15_regex_nfa` | 379.38 ms | **308.53 ms** | `0.81x` | **320.94 ms** | `0.85x` | `RESULT=99806:12534607399846086761` |
+| `16_mt_mandelbrot` | 207.85 ms | **218.21 ms** | `1.05x` | **220.58 ms** | `1.06x` | `RESULT=6380124:1738002543:16431120539883852268` |
+| `17_mt_matmul` | 17.95 ms | **13.93 ms** | `0.78x` | **15.42 ms** | `0.86x` | `RESULT=2000000:148533203` |
+| `18_mt_raytrace` | 71.40 ms | **67.76 ms** | `0.95x` | **71.69 ms** | `1.00x` | `RESULT=39265129:48494499:61838188` |
+| `19_mt_blake3` | 23.07 ms | **24.27 ms** | `1.05x` | **23.84 ms** | `1.03x` | `RESULT=7e55f4b606e0aa92765d4bddc23eedee246c3007f5f09ea69c06433f806f1d2c:4276244280556121230` |
+| `20_mt_binary_trees` | 53.91 ms | **53.58 ms** | `0.99x` | **75.83 ms** | `1.41x` | `RESULT=262143:29185376:131071` |
 
 ## Reproducing Locally
 

@@ -64,6 +64,7 @@ class RunOptions
     @langs.push("ex")
     @langs.push("dew")
     @langs.push("mach")
+    @langs.push("c3")
     @targets = Array[String].new()
     @warmup = 1
     @runs = 5
@@ -287,7 +288,7 @@ def print_benchmark_list(root_dir: String) -> Void
     i += 1
   end
   puts("\nTotal: #{names.len} benchmarks (ST: 01-15, MT: 16-20)")
-  puts("Languages: c,cpp,zig,rs,d,v,go,cs,scala,h,hv,swt,blood,ocaml,rb,php,fire,koru,nim,ts,fs,hs,kt,swift,dart,ex,dew,mach")
+  puts("Languages: c,cpp,c3,zig,rs,d,v,go,cs,scala,h,hv,swt,blood,ocaml,rb,php,fire,koru,nim,ts,fs,hs,kt,swift,dart,ex,dew,mach")
 end
 
 def cxx_tool(cc: String) -> String
@@ -354,6 +355,8 @@ def lang_tool(lang: String, cc: String) -> String
     return "dew"
   elsif lang == "mach"
     return "mach"
+  elsif lang == "c3"
+    return "c3c"
   end
   ""
 end
@@ -428,6 +431,8 @@ def lang_label(lang: String, cc: String) -> String
     return "Dewdrop (dew)"
   elsif lang == "mach"
     return "Mach (mach)"
+  elsif lang == "c3"
+    return "C3 (c3c)"
   end
   lang
 end
@@ -1216,6 +1221,13 @@ def compile_bench_lang_timed(lang: String, cc: String, src: String, out_bin: Str
     prog = "sh"
     argv.push("-c")
     argv.push("cd '#{stage_dir}' && mach build -O --no-debug #{std_flag}-o bench_out bench.mach && cp bench_out '#{out_bin}' && chmod +x '#{out_bin}'")
+  elsif lang == "c3"
+    argv.push("compile")
+    argv.push("-O3")
+    argv.push("-g0")
+    argv.push(src)
+    argv.push("-o")
+    argv.push(out_bin)
   else
     process.eputs("  [#{lang}] unsupported language")
     return false
@@ -2651,7 +2663,7 @@ def parse_langs_csv(raw: String) -> Array[String]
 end
 
 def prompt_run_settings(reader: io.BufReader, opts: RunOptions) -> Bool
-  l_opt = read_prompt(reader, "Languages [c,cpp,zig,rs,d,v,go,cs,scala,h,hv,swt,blood,ocaml,rb,php,fire,koru,nim,ts,fs,hs,kt,swift,dart,ex,dew,mach]: ")
+  l_opt = read_prompt(reader, "Languages [c,cpp,c3,zig,rs,d,v,go,cs,scala,h,hv,swt,blood,ocaml,rb,php,fire,koru,nim,ts,fs,hs,kt,swift,dart,ex,dew,mach]: ")
   if l_opt == nil
     return false
   end

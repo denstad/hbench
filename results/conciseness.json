@@ -309,6 +309,21 @@
           "sloc_vs_c": 0.902
         },
         {
+          "id": "c3",
+          "name": "C3",
+          "parity": true,
+          "file": "conciseness/01_log_report/prog.c3",
+          "raw_lines": 162,
+          "sloc": 149,
+          "non_ws_bytes": 2742,
+          "tokens": 999,
+          "tokens_per_sloc": 6.7,
+          "max_line_len": 114,
+          "anti_golf_warnings": [],
+          "rank": 20,
+          "sloc_vs_c": 0.909
+        },
+        {
           "id": "koru",
           "name": "Koru",
           "parity": true,
@@ -320,7 +335,7 @@
           "tokens_per_sloc": 9.57,
           "max_line_len": 119,
           "anti_golf_warnings": [],
-          "rank": 20,
+          "rank": 21,
           "sloc_vs_c": 0.927
         },
         {
@@ -335,7 +350,7 @@
           "tokens_per_sloc": 9.57,
           "max_line_len": 100,
           "anti_golf_warnings": [],
-          "rank": 21,
+          "rank": 22,
           "sloc_vs_c": 0.945
         },
         {
@@ -350,7 +365,7 @@
           "tokens_per_sloc": 5.12,
           "max_line_len": 109,
           "anti_golf_warnings": [],
-          "rank": 22,
+          "rank": 23,
           "sloc_vs_c": 0.988
         },
         {
@@ -365,7 +380,7 @@
           "tokens_per_sloc": 9.84,
           "max_line_len": 97,
           "anti_golf_warnings": [],
-          "rank": 23,
+          "rank": 24,
           "sloc_vs_c": 1.0
         },
         {
@@ -380,7 +395,7 @@
           "tokens_per_sloc": 5.07,
           "max_line_len": 110,
           "anti_golf_warnings": [],
-          "rank": 24,
+          "rank": 25,
           "sloc_vs_c": 1.024
         },
         {
@@ -395,7 +410,7 @@
           "tokens_per_sloc": 5.51,
           "max_line_len": 110,
           "anti_golf_warnings": [],
-          "rank": 25,
+          "rank": 26,
           "sloc_vs_c": 1.049
         },
         {
@@ -410,7 +425,7 @@
           "tokens_per_sloc": 8.97,
           "max_line_len": 106,
           "anti_golf_warnings": [],
-          "rank": 26,
+          "rank": 27,
           "sloc_vs_c": 1.28
         },
         {
@@ -425,7 +440,7 @@
           "tokens_per_sloc": 7.67,
           "max_line_len": 107,
           "anti_golf_warnings": [],
-          "rank": 27,
+          "rank": 28,
           "sloc_vs_c": 1.372
         },
         {
@@ -440,7 +455,7 @@
           "tokens_per_sloc": 9.02,
           "max_line_len": 113,
           "anti_golf_warnings": [],
-          "rank": 28,
+          "rank": 29,
           "sloc_vs_c": 1.421
         }
       ]

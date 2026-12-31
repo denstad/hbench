@@ -112,6 +112,31 @@ class TestHbenchHarness(unittest.TestCase):
         self.assertIn("parity   : OK (RESULT=5761455:17422162)", proc.stdout)
         self.assertIn("parity   : OK (RESULT=2000000:148533203)", proc.stdout)
 
+    def test_run_py_check_only_with_c3(self) -> None:
+        if not shutil.which("c3c"):
+            self.skipTest("requires c3c compiler in PATH")
+        proc = subprocess.run(
+            [
+                sys.executable,
+                str(SCRIPTS_DIR / "run.py"),
+                "--langs",
+                "c,c3,h",
+                "--only",
+                "01_sieve",
+                "--only",
+                "17_mt_matmul",
+                "--check-only",
+            ],
+            cwd=ROOT,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stdout + "\n" + proc.stderr)
+        self.assertIn("parity   : OK (RESULT=5761455:17422162)", proc.stdout)
+        self.assertIn("parity   : OK (RESULT=2000000:148533203)", proc.stdout)
+
     def test_run_py_check_only_with_zig(self) -> None:
         if not shutil.which("zig"):
             self.skipTest("requires zig compiler in PATH")
@@ -582,6 +607,13 @@ class TestHbenchHarness(unittest.TestCase):
         self.assertNotIn("block", stripped)
         self.assertNotIn("trailing", stripped)
         self.assertIn('"a // b # c"', stripped)
+
+        c3_sample = '<* doc drop *>\n/* outer /* inner */ outer */\nString s = "<* keep *> // keep"; // line drop\n'
+        c3_stripped = conc.strip_comments(c3_sample, "c3")
+        self.assertNotIn("drop", c3_stripped)
+        self.assertNotIn("inner", c3_stripped)
+        self.assertNotIn("outer", c3_stripped)
+        self.assertIn('"<* keep *> // keep"', c3_stripped)
 
         proc = subprocess.run(
             [sys.executable, str(SCRIPTS_DIR / "conciseness.py"), "--langs", "c,h", "--check-only"],

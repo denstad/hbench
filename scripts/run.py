@@ -738,6 +738,14 @@ def get_lang_specs(cc: str) -> dict[str, dict]:
             "compile": build_mach,
             "run": lambda src, out: [str(out)],
         },
+        "c3": {
+            "label": "C3 (c3c)",
+            "ext": "c3",
+            "tool": "c3c",
+            "version_cmd": ["c3c", "--version"],
+            "compile": lambda src, out: ["c3c", "compile", "-O3", "-g0", str(src), "-o", str(out)],
+            "run": lambda src, out: [str(out)],
+        },
     }
 
 
@@ -893,8 +901,8 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Run hbench cross-language benchmark suite.")
     parser.add_argument(
         "--langs",
-        default="c,cpp,zig,rs,d,v,go,cs,scala,h,hv,swt,blood,ocaml,rb,php,fire,koru,nim,ts,fs,hs,kt,swift,dart,ex,dew,mach",
-        help="Comma-separated languages (c,cpp,zig,rs,d,v,go,cs,scala,h,hv,swt,blood,ocaml,rb,php,fire,koru,nim,ts,fs,hs,kt,swift,dart,ex,dew,mach)",
+        default="c,cpp,c3,zig,rs,d,v,go,cs,scala,h,hv,swt,blood,ocaml,rb,php,fire,koru,nim,ts,fs,hs,kt,swift,dart,ex,dew,mach",
+        help="Comma-separated languages (c,cpp,c3,zig,rs,d,v,go,cs,scala,h,hv,swt,blood,ocaml,rb,php,fire,koru,nim,ts,fs,hs,kt,swift,dart,ex,dew,mach)",
     )
     parser.add_argument("--cc", default="gcc", help="C compiler binary (default: gcc)")
     parser.add_argument(

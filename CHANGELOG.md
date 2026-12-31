@@ -2,6 +2,16 @@
 
 All notable changes and recorded benchmark samples for `hbench` are documented in this file.
 
+## [0.6.4] - 2027-01-01
+
+### Added
+- **C3 (`c3c 0.8.7`):** Added full 20/20 benchmark ports (`benchmarks/*/bench.c3`), equal-program conciseness port (`conciseness/01_log_report/prog.c3`), official square SVG logo (`site/public/logos/c3.svg`, MIT notice in `THIRD_PARTY_NOTICES.txt`), and harness/test/GUI wiring (`scripts/`, `src/`, `tests/`).
+
+### Changed
+- **Build `01-01-27` 29-language dataset (`results/3pass_20lang.json`, `results/memory_20lang.json`, `results/conciseness.json`, `results/archive/v0.6.4/`, `results/archive/builds.json`, `site/`, `BENCHMARKS.md`):** Re-measured all 29 active languages across 3 interleaved cold passes (`1` warmup + `3` timed runs/pass, `5,220` samples), 3 steady-state passes for C, H, and HV (`2` warmups + `5` timed runs/pass, `900` samples), Peak RSS memory (`3` interleaved runs/cell, `1,740` observations), and equal-program conciseness (`29/29` pass), updating H to `0.5.6` (`--no-gc` for speed/memory, `-O2` for conciseness) and Mach to `8.28.2`, with fresh compile-time and binary-size measurements for `c3 0.8.7`, `hlc 0.5.6`, and `mach 8.28.2`.
+- Updated `scripts/build_site_data.py` to record `build_id: "01-01-27"`, document C3 `0.8.7`'s default `-O3` (`--safe=no`, unchecked bounds) and 256-bit AVX (`%ymm`) codegen in caveats, and accept external `compile_size_meta.json` when `scripts/run.py` exports do not carry per-cell compile-time/binary-size fields.
+- Updated `METHODOLOGY.md` sample counts for 29 languages (`1,740` Peak RSS observations) and removed the stale `h-lang/BENCHMARKS.md` link from `BENCHMARKS.md`.
+
 ## [0.6.3] - 2026-12-31
 
 ### Changed
