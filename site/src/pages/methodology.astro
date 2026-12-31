@@ -158,7 +158,7 @@ const { languages, workloads, run, caveats, steady, memory, site } = data;
       <ul class="caveats-list" style="margin-block-start:18px">
         <li><strong>Exact kernel Peak RSS:</strong> Launched through a minimal native <code>vfork()</code> + <code>execvp()</code> + <code>wait4()</code> probe (preventing Python <code>fork()</code> <code>hiwater_rss</code> inheritance) and measured via kernel <code>ru_maxrss</code> (in KiB on Linux) across {memory?.runs_per_cell ?? 3} interleaved runs per cell ({(memory?.total_samples ?? languages.length * workloads.length * 3).toLocaleString()} Peak RSS samples total).</li>
         <li><strong>Identical binaries &amp; parity:</strong> Every language uses the exact same release flags and binaries as the timing suite (including <code>hlc -O3 --no-gc</code> for H) and must match <code>benchmarks/expected.json</code> on every measured run.</li>
-        <li><strong>Transparent scope views:</strong> <a href="/memory/">Memory rankings</a> can be filtered across <code>All 20</code>, <code>Small Baseline</code> (exposing runtime/VM base overhead), <code>Heavy Memory</code> (large buffers, hash tables, graphs, and heap churn), <code>ST (15)</code>, and <code>MT (5)</code>.</li>
+        <li><strong>Transparent scope views:</strong> <a href="/memory/">Memory rankings</a> can be filtered across <code>All 20</code>, <code>Small Baseline (4)</code> (<code>01_sieve</code>, <code>02_nbody</code>, <code>04_mandelbrot</code>, <code>12_raytrace</code> — exposing runtime/VM base overhead), <code>Heavy Memory (9)</code> (<code>06_sha256</code>, <code>07_hashmap</code>, <code>08_binary_trees</code>, <code>09_json_parse</code>, <code>10_dijkstra</code>, <code>13_lz77</code>, <code>14_blake3</code>, <code>19_mt_blake3</code>, <code>20_mt_binary_trees</code>), <code>ST (15)</code>, and <code>MT (5)</code>.</li>
         <li><strong>Process-tree caveat:</strong> On Linux, <code>wait4()</code> <code>ru_maxrss</code> reports the maximum resident set size of the process and any waited child processes (such as HV's Broker/Target pair or Ruby's forked workers), not the sum of concurrent children.</li>
       </ul>
     </section>
@@ -172,7 +172,7 @@ const { languages, workloads, run, caveats, steady, memory, site } = data;
       </div>
 
       <ul class="caveats-list">
-        <li><strong>Equal practical program (<code>conciseness/01_log_report</code>):</strong> Every language reads the same 309-line CSV access log (<code>input.csv</code>) from <code>stdin</code>, ignores blanks and <code>#</code> comments, rejects 14 malformed rows, filters non-<code>prod</code> and <code>/health</code> traffic, computes per-service stats including sorted nearest-rank P95 latency, multi-key sorts services, and outputs exact byte-for-byte compact JSON matching <code>expected.txt</code>.</li>
+        <li><strong>Equal practical program (<code>conciseness/01_log_report</code>):</strong> Every language reads the same 309-line CSV access log (<code>input.csv</code>) from <code>stdin</code>, ignores blanks and <code>#</code> comments, rejects 14 malformed rows, filters non-<code>prod</code> and <code>/health</code> traffic, computes per-service stats including sorted nearest-rank P95 latency, multi-key sorts services, and outputs exact byte-for-byte compact JSON matching <code>expected.txt</code> (plus JSON escaping, quotes, backslashes, 64-character service names, and comment lines over 4,096 bytes via <code>edge_input.csv</code> and <code>edge_expected.txt</code>).</li>
         <li><strong>No golfing or external packages:</strong> Ports follow normal idiomatic formatting (standard formatter style, no semicolon packing) and use only the language and its standard library. The harness checks line lengths (&le; 140 chars) and reports anti-golf warnings automatically.</li>
         <li><strong>Three complementary metrics:</strong> Primary rank is <strong>SLOC</strong> (non-blank lines after language-aware comment stripping), shown alongside <strong>Non-WS Bytes</strong> (removes brace-placement differences) and <strong>Lexical Tokens</strong> (removes identifier-length differences), plus raw line counts.</li>
         <li><strong>Kept separate from speed rankings:</strong> <a href="/conciseness/">Conciseness rankings</a> judge correctness and code size only. H compiles with standard <code>hlc -O2</code> (idiomatic stdlib) for conciseness, while all speed and memory benchmarks strictly use <code>hlc -O3 --no-gc</code>.</li>
@@ -233,7 +233,7 @@ const { languages, workloads, run, caveats, steady, memory, site } = data;
         </div>
         <div class="api-item">
           <a href="/api/memory" class="mono">GET /api/memory</a>
-          <p>Standardized Peak RSS (KiB) rankings and 20×20 memory matrix (lower is better).</p>
+          <p>Standardized Peak RSS (KiB) rankings and {languages.length}×{workloads.length} memory matrix (lower is better).</p>
         </div>
         <div class="api-item">
           <a href="/api/conciseness" class="mono">GET /api/conciseness</a>

@@ -8,7 +8,7 @@ const matrix = matrix_ms as Record<string, Record<string, number>>;
 ---
 <Base
   title="Workloads & Matrix | langbench.org"
-  description="All 20 single-threaded and multi-threaded workloads plus the full 20x20 median timing matrix across 3 interleaved passes."
+  description={`All ${workloads.length} single-threaded and multi-threaded workloads plus the full ${languages.length}×${workloads.length} median timing matrix across ${run.passes} interleaved passes.`}
   canonicalPath="/workloads/"
 >
   <main id="main-content" class="page" tabindex="-1">

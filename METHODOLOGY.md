@@ -122,10 +122,13 @@ runners reject that configuration for MT measurements. The suite does not prove
 that fallback threads execute CPU work concurrently on every runtime.
 
 Release flags are toolchain defaults, not a normalized instruction-set or safety
-configuration. For example, default SIMD capabilities and bounds checks can
-differ. Publish exact versions and flags, CPU, OS, warmup count, run count, and
-raw samples. Use matching hardware and runtime settings, avoid competing jobs,
-and repeat complete runs before interpreting small differences. Do not use
+configuration. For example, Sweat 1.3.0 emits 512-bit AVX-512 (`%zmm`) by default
+on the Ryzen 9 7950X host while C, C++, H, and Rust target baseline `x86_64` SSE2;
+Rust, Go, C#, F#, Kotlin, Swift, Blood, and Sweat keep bounds checks on while C,
+C++, H (`--no-gc`), and D (`-boundscheck=off`) use unchecked compute indexing.
+Publish exact versions and flags, CPU, OS, warmup count, run count, and raw
+samples. Use matching hardware and runtime settings, avoid competing jobs, and
+repeat complete runs before interpreting small differences. Do not use
 correctness-check runs made during other builds as performance measurements.
 
 `--compile-time` in the native runner is one build observation; use
@@ -181,7 +184,9 @@ kept separate from performance timings:
   filters out non-`prod` and `/health` traffic, groups per-service statistics
   (including sorted nearest-rank P95 latency), multi-key sorts services by
   `(errors desc, p95_ms desc, service asc)`, and emits exact byte-for-byte
-  compact JSON (`RESULT=...`) matching `expected.txt`.
+  compact JSON (`RESULT=...`) matching `expected.txt` (plus JSON string escaping,
+  quotes, backslashes, 64-character service names, and comment lines over 4,096
+  bytes via `edge_input.csv` and `edge_expected.txt`).
 - **Standard idiomatic formatting (no golfing):** Ports must be written in normal
   readable style for each language without semicolon-packing or stripping standard
   newlines/braces. The harness flags lines over 140 characters automatically. No
