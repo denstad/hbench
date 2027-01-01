@@ -32,7 +32,7 @@ const barPct = (ratio: number) => Math.min(100, Math.max(4, (Math.log(Math.max(r
         <span class="spec-sep" aria-hidden="true">·</span>
         <span class="spec-item"><strong>Tested on</strong> <span class="mono">AMD Ryzen 9 7950X · Linux x86_64</span></span>
         <span class="spec-sep" aria-hidden="true">·</span>
-        <span class="spec-item"><strong>Runs</strong> <span class="mono">{run.passes} passes · {run.cold_samples_per_cell} samples/cell ({run.total_cold_samples.toLocaleString()} cold)</span></span>
+        <span class="spec-item"><strong>Runs</strong> <span class="mono">{((run as any).cold_passes ?? run.passes) === 1 ? "1 cold pass" : `${(run as any).cold_passes ?? run.passes} passes`} · {run.cold_samples_per_cell} samples/cell ({run.total_cold_samples.toLocaleString()} cold)</span></span>
         <span class="spec-sep" aria-hidden="true">·</span>
         <span class="spec-item"><strong>Parity</strong> <span class="mono">{run.parity}</span></span>
       </div>
@@ -270,7 +270,7 @@ const barPct = (ratio: number) => Math.min(100, Math.max(4, (Math.log(Math.max(r
           const pm = data.pass_medians_ms?.[w.id]?.[l.id];
           if (pm) {
             for (let p = 0; p < 3; p++) {
-              passMat[p * 2048 + wi * 64 + li] = pm[p] ?? 0;
+              passMat[p * 2048 + wi * 64 + li] = pm[p] ?? pm[0] ?? 0;
             }
           }
         });

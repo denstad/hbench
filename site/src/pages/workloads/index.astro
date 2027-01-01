@@ -5,10 +5,12 @@ import data from "../../data/benchmarks.json";
 
 const { languages, workloads, matrix_ms, run } = data;
 const matrix = matrix_ms as Record<string, Record<string, number>>;
+const coldPasses = (run as any).cold_passes ?? run.passes;
+const coldPassText = coldPasses === 1 ? "1 interleaved pass" : `${coldPasses} interleaved passes`;
 ---
 <Base
   title="Workloads & Matrix | langbench.org"
-  description={`All ${workloads.length} single-threaded and multi-threaded workloads plus the full ${languages.length}×${workloads.length} median timing matrix across ${run.passes} interleaved passes.`}
+  description={`All ${workloads.length} single-threaded and multi-threaded workloads plus the full ${languages.length}×${workloads.length} median timing matrix across ${coldPassText}.`}
   canonicalPath="/workloads/"
 >
   <main id="main-content" class="page" tabindex="-1">
@@ -18,7 +20,7 @@ const matrix = matrix_ms as Record<string, Record<string, number>>;
       <div>
         <h1>Workloads &amp; Results Matrix</h1>
         <p class="intro-lead">
-          {workloads.length} workloads (15 single-threaded, 5 multi-threaded) across {languages.length} languages. Medians combine {run.cold_samples_per_cell} cold runs across {run.passes} interleaved passes.
+          {workloads.length} workloads (15 single-threaded, 5 multi-threaded) across {languages.length} languages. Medians combine {run.cold_samples_per_cell} cold runs across {coldPassText}.
         </p>
       </div>
     </section>
@@ -56,7 +58,7 @@ const matrix = matrix_ms as Record<string, Record<string, number>>;
       <div class="section-head">
         <div>
           <h2 id="matrix-heading">Full {workloads.length} × {languages.length} Cold-Process Matrix</h2>
-          <p class="section-desc">Combined 9-sample medians across 3 interleaved passes. Fastest language per row is highlighted.</p>
+          <p class="section-desc">Combined {run.cold_samples_per_cell}-sample medians across {coldPassText}. Fastest language per row is highlighted.</p>
         </div>
         <div class="scope-tabs" role="group" aria-label="Matrix units">
           <button type="button" class="tab-btn" id="matrix-ms-btn" aria-pressed="true">Milliseconds (ms)</button>

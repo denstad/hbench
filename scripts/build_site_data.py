@@ -93,9 +93,18 @@ def clean_version(raw: str) -> str:
     return s
 
 
-def ingest_passes(ingest_dir: Path) -> dict:
-    cold = [json.loads((ingest_dir / f"cold_pass{i}.json").read_text(encoding="utf-8")) for i in (1, 2, 3)]
-    steady = [json.loads((ingest_dir / f"steady_pass{i}.json").read_text(encoding="utf-8")) for i in (1, 2, 3)]
+def ingest_passes(ingest_dir: Path, build_id: str | None = None) -> dict:
+    def load_pass_group(prefix: str) -> list[dict]:
+        matches = sorted(
+            ingest_dir.glob(f"{prefix}*.json"),
+            key=lambda p: int(re.search(r"(\d+)$", p.stem).group(1)) if re.search(r"(\d+)$", p.stem) else 0,
+        )
+        if not matches:
+            raise FileNotFoundError(f"No {prefix}*.json files found in {ingest_dir}")
+        return [json.loads(p.read_text(encoding="utf-8")) for p in matches]
+
+    cold = load_pass_group("cold_pass")
+    steady = load_pass_group("steady_pass")
     res_dir = ROOT / "results"
     prev_path = res_dir / "3pass_20lang.json"
     prev_snap = json.loads(prev_path.read_text(encoding="utf-8")) if prev_path.is_file() else {}
@@ -122,7 +131,10 @@ def ingest_passes(ingest_dir: Path) -> dict:
                 samples.extend(t["samples"])
                 p_meds.append(round(float(t["median"]), 3))
             cold_matrix[b][l] = round(statistics.median(samples), 3)
-            cold_pass_medians[b][l] = p_meds
+            if len(cold) == 1 and len(samples) >= 2:
+                cold_pass_medians[b][l] = [round(float(s), 3) for s in samples]
+            else:
+                cold_pass_medians[b][l] = p_meds
             t0 = cold[0]["benchmarks"][b]["timings_ms"][l]
             if "compile_ms" in t0:
                 compile_ms_by_lang[l].append(float(t0["compile_ms"]))
@@ -160,10 +172,12 @@ def ingest_passes(ingest_dir: Path) -> dict:
 
     snapshot = {
         "schema_version": 2,
-        "build_id": "01-01-27",
+        "build_id": build_id or prev_snap.get("build_id", "01-01-27"),
         "platform": cold[0]["platform"],
         "cpu": cold[0]["cpu"],
-        "passes": 3,
+        "passes": len(cold),
+        "cold_passes": len(cold),
+        "steady_passes": len(steady),
         "cold_warmup_per_pass": int(cold[0]["warmup"]),
         "cold_runs_per_pass": int(cold[0]["runs"]),
         "steady_warmup_per_pass": int(steady[0]["warmup"]),
@@ -202,6 +216,9 @@ def build_dataset(snapshot: dict) -> dict:
     }
     lang_ids = [lid for lid in snapshot["compilers"].keys() if lid not in EXCLUDED_ACTIVE_LANGS]
 
+    cold_passes = int(snapshot.get("cold_passes", snapshot.get("passes", 1)))
+    steady_passes = int(snapshot.get("steady_passes", snapshot.get("passes", 3)))
+
     # Compute rankings with C as 1.000x (Score 100.0) control
     lang_records = []
     for lid in lang_ids:
@@ -212,8 +229,9 @@ def build_dataset(snapshot: dict) -> dict:
         bal5050 = math.sqrt(st15 * mt5)
         comp18 = geomean([matrix_ms[w][lid] / matrix_ms[w]["c"] for w in comp18_ids])
 
+        spread_slices = min(len(pass_meds[w][lid]) for w in w_ids)
         pass_all20 = []
-        for p_idx in range(snapshot["passes"]):
+        for p_idx in range(spread_slices):
             pass_all20.append(
                 geomean([pass_meds[w][lid][p_idx] / pass_meds[w]["c"][p_idx] for w in w_ids])
             )
@@ -285,8 +303,8 @@ def build_dataset(snapshot: dict) -> dict:
         })
     steady_summary.sort(key=lambda r: r["geomean_vs_c"])
 
-    total_cold = len(lang_records) * len(workloads) * snapshot["passes"] * snapshot["cold_runs_per_pass"]
-    total_steady = len(steady_langs) * len(workloads) * snapshot["passes"] * snapshot["steady_runs_per_pass"]
+    total_cold = len(lang_records) * len(workloads) * cold_passes * snapshot["cold_runs_per_pass"]
+    total_steady = len(steady_langs) * len(workloads) * steady_passes * snapshot["steady_runs_per_pass"]
 
     conciseness_data = None
     conc_path = ROOT / "results" / "conciseness.json"
@@ -404,6 +422,8 @@ def build_dataset(snapshot: dict) -> dict:
             "rss_matrix_kib": rss_mat,
         }
 
+    spread_label = f"{cold_passes}-pass" if cold_passes > 1 else f"{cold_passes * snapshot['cold_runs_per_pass']}-run"
+
     return {
         "schema_version": 3,
         "site": {
@@ -414,14 +434,16 @@ def build_dataset(snapshot: dict) -> dict:
         },
         "run": {
             "build_id": snapshot.get("build_id", "01-01-27"),
-            "passes": snapshot["passes"],
+            "passes": cold_passes,
+            "cold_passes": cold_passes,
+            "steady_passes": steady_passes,
             "cold_warmup_per_pass": snapshot["cold_warmup_per_pass"],
             "cold_runs_per_pass": snapshot["cold_runs_per_pass"],
-            "cold_samples_per_cell": snapshot["passes"] * snapshot["cold_runs_per_pass"],
+            "cold_samples_per_cell": cold_passes * snapshot["cold_runs_per_pass"],
             "total_cold_samples": total_cold,
             "steady_warmup_per_pass": snapshot["steady_warmup_per_pass"],
             "steady_runs_per_pass": snapshot["steady_runs_per_pass"],
-            "steady_samples_per_cell": snapshot["passes"] * snapshot["steady_runs_per_pass"],
+            "steady_samples_per_cell": steady_passes * snapshot["steady_runs_per_pass"],
             "total_steady_samples": total_steady,
             "control_lang": "c",
             "control_label": "C (gcc -O3)",
@@ -432,13 +454,14 @@ def build_dataset(snapshot: dict) -> dict:
         },
         "caveats": [
             "Cold runs measure full process lifetime, including startup, runtime init, and JIT warmup.",
-            "C (gcc -O3 -std=c23 -pthread -lm) is fixed as the 1.000x (Score 100.0) control in every pass and every workload.",
+            "C (gcc -O3 -std=c23 -pthread -lm) is fixed as the 1.000x (Score 100.0) control on every workload.",
             "Only languages with 20/20 verified RESULT= output parity receive a rank.",
-            "08_binary_trees and 20_mt_binary_trees use different memory strategies across languages: manual/RAII (C, C++, Zig, H --no-gc, Koru, Dewdrop, Mach), Box ownership (Rust, Blood, Sweat), ARC/ORC (Swift, Nim), flat index arenas (Fire), and GC/managed runtimes (HV, D, V, Go, Haskell, Dart, OCaml, Kotlin, C#, F#, Scala, TypeScript, PHP, Elixir, Ruby). Use the Compute 18 view to exclude them.",
-            "Default release flags differ in ISA and safety defaults: Sweat 1.3.0 emits 512-bit AVX-512 (%zmm) by default on the Ryzen 9 7950X host, and C3 0.8.7 emits 256-bit AVX (%ymm, default --x86cpu=avx1) with unchecked bounds (-O3 implies --safe=no) (C, C++, H, and Rust target baseline x86_64 SSE2); Rust, Go, C#, F#, Kotlin, Swift, Blood, and Sweat keep bounds checks on while C, C++, C3, H (--no-gc), and D (-boundscheck=off) use unchecked compute indexing.",
+            "08_binary_trees and 20_mt_binary_trees use different memory strategies across languages: manual/RAII heap (C, C++, C3, Zig, H --no-gc, Koru, Mach), Box ownership (Rust, Blood, Sweat), ARC/ORC (Swift, Nim), checked Array<U32> free-list node pools (Dewdrop), flat index arenas (Fire), and GC/managed runtimes (HV, D, V, Go, Haskell, Dart, OCaml, Kotlin, C#, F#, Scala, TypeScript, PHP, Elixir, Ruby). Use the Compute 18 view to exclude them.",
+            "Default release flags differ in ISA and safety defaults: Sweat (1.3.2) and Zig (-O ReleaseFast) emit 512-bit AVX-512 (%zmm) by default on the Ryzen 9 7950X host, Dewdrop (0.9.0) emits 256-bit x86-64-v3 (AVX2/FMA) by default, and C3 (0.8.7) emits 256-bit AVX (%ymm, default --x86cpu=avx1) with unchecked bounds (-O3 implies --safe=no), while C, C++, H (--no-gc), HV, Rust, and Mach (8.30.0) target baseline x86_64 SSE2. Rust, Go, C#, F#, Kotlin, Swift, Blood, and Sweat keep bounds checks on, Dewdrop uses --prove-strict zero-assume safe array proofs, and C, C++, C3, H (--no-gc), D (-boundscheck=off), Zig, and Mach use unchecked compute indexing.",
+            "Parallel workloads request 16 workers; Fire's parFor pool caps at 8 threads, and Koru (koruc 0.1.7) currently compiles .kz ports containing inline Zig blocks.",
             "HV runs inside its Dual-Plane Broker/Target seccomp-bpf + Landlock sandbox on every timed run.",
             "Reported binary sizes for C# (.dll), F# (.dll), Kotlin (.jar), Scala (.jar), Elixir (.beam), TypeScript (.ts), PHP (.php), and Ruby (.rb) exclude the shared runtime/VM.",
-            "Small gaps (~1-2%) fall within run-to-run noise; inspect the 3-pass [min-max] spread before treating close ranks as distinct.",
+            f"Small gaps (~1-2%) fall within run-to-run noise; inspect the {spread_label} [min-max] spread before treating close ranks as distinct.",
         ],
         "languages": lang_records,
         "workloads": workloads,
@@ -638,14 +661,17 @@ def build_archive() -> dict | None:
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--ingest-dir", type=Path, default=None, help="Directory with cold_pass{1..3}.json and steady_pass{1..3}.json")
+    ap.add_argument("--ingest-dir", type=Path, default=None, help="Directory with cold_pass*.json (e.g. cold_pass1.json) and steady_pass{1..3}.json")
+    ap.add_argument("--build-id", type=str, default=None, help="Override build_id (e.g. 01-01-27)")
     args = ap.parse_args()
 
     snap_path = ROOT / "results" / "3pass_20lang.json"
     if args.ingest_dir is not None:
-        snapshot = ingest_passes(args.ingest_dir)
+        snapshot = ingest_passes(args.ingest_dir, build_id=args.build_id)
     else:
         snapshot = json.loads(snap_path.read_text(encoding="utf-8"))
+        if args.build_id:
+            snapshot["build_id"] = args.build_id
 
     dataset = build_dataset(snapshot)
     src_data = ROOT / "site" / "src" / "data"

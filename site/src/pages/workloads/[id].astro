@@ -70,7 +70,7 @@ const pct = (ms: number) => Math.min(100, Math.max(4, (Math.log(ms / fastest + 1
       <div class="section-head">
         <div>
           <h2>{languages.length}-Language Comparison ({workload.id})</h2>
-          <p class="section-desc">Combined 9-sample medians across {run.passes} interleaved passes (lower is faster). Ratio shown relative to C control ({cMs.toFixed(2)} ms).</p>
+          <p class="section-desc">Combined {run.cold_samples_per_cell}-sample medians across {((run as any).cold_passes ?? run.passes) === 1 ? "1 interleaved pass" : `${(run as any).cold_passes ?? run.passes} interleaved passes`} (lower is faster). Ratio shown relative to C control ({cMs.toFixed(2)} ms).</p>
         </div>
       </div>
 

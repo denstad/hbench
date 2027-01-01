@@ -18,11 +18,17 @@ const rssMatrix = (memory?.rss_matrix_kib ?? {}) as Record<string, Record<string
 const memEntry = memory?.languages?.find((m) => m.id === lang.id);
 const concEntry = conciseness?.tasks?.[0]?.entries?.find((c) => c.id === lang.id);
 const fmtMem = (kib: number) => (kib >= 1024 ? `${(kib / 1024).toFixed(1)} MiB` : `${kib} KiB`);
+const coldPasses = (run as any).cold_passes ?? run.passes;
+const sliceLabel = coldPasses === 1 ? "Run" : "Pass";
+const spreadTitle = coldPasses === 1 ? `${run.cold_samples_per_cell}-Run Spread` : `${coldPasses}-Pass Spread`;
+const coldDesc = coldPasses === 1
+  ? `${run.cold_samples_per_cell}-sample interleaved medians and individual runs on ${run.cpu}.`
+  : `Combined ${run.cold_samples_per_cell}-sample medians and individual pass medians across ${coldPasses} interleaved passes on ${run.cpu}.`;
 const pageAccent = lang.id === "c" ? "#5c6bc0" : lang.color;
 ---
 <Base
   title={`${lang.name} | langbench.org`}
-  description={`${lang.name} (${lang.version}) timings across 20 workloads and 3 passes on langbench.org.`}
+  description={`${lang.name} (${lang.version}) timings across ${workloads.length} workloads on langbench.org.`}
   canonicalPath={`/languages/${lang.id}/`}
   pageAccent={pageAccent}
 >
@@ -62,7 +68,7 @@ const pageAccent = lang.id === "c" ? "#5c6bc0" : lang.color;
           <dd class="mono">#{lang.rank_vs_c} · Score {lang.score_c100.toFixed(1)} ({lang.geomean_vs_c.toFixed(3)}x)</dd>
         </div>
         <div>
-          <dt>3-Pass Spread</dt>
+          <dt>{spreadTitle}</dt>
           <dd class="mono">{lang.pass_min_vs_c.toFixed(3)}x – {lang.pass_max_vs_c.toFixed(3)}x</dd>
         </div>
         <div>
@@ -108,7 +114,7 @@ const pageAccent = lang.id === "c" ? "#5c6bc0" : lang.color;
       <div class="section-head">
         <div>
           <h2>All 20 Workloads ({lang.name})</h2>
-          <p class="section-desc">Combined 9-sample medians and individual pass medians across {run.passes} interleaved passes on {run.cpu}.</p>
+          <p class="section-desc">{coldDesc}</p>
         </div>
       </div>
 
@@ -120,9 +126,9 @@ const pageAccent = lang.id === "c" ? "#5c6bc0" : lang.color;
               <th scope="col">Mode</th>
               <th scope="col" class="num">Combined</th>
               <th scope="col" class="num">vs C</th>
-              <th scope="col" class="num">Pass 1</th>
-              <th scope="col" class="num">Pass 2</th>
-              <th scope="col" class="num">Pass 3</th>
+              <th scope="col" class="num">{sliceLabel} 1</th>
+              <th scope="col" class="num">{sliceLabel} 2</th>
+              <th scope="col" class="num">{sliceLabel} 3</th>
               <th scope="col" class="num">Peak RSS</th>
               <th scope="col">Source</th>
             </tr>
@@ -142,9 +148,9 @@ const pageAccent = lang.id === "c" ? "#5c6bc0" : lang.color;
                   <td><span class="tag">{w.threading === "multi-threaded" ? "MT" : "ST"}</span></td>
                   <td class={`num${isBest ? " best-cell" : ""}`}>{ms.toFixed(2)} ms</td>
                   <td class="num">{(ms / cMs).toFixed(2)}x</td>
-                  <td class="num muted">{pm[0].toFixed(2)}</td>
-                  <td class="num muted">{pm[1].toFixed(2)}</td>
-                  <td class="num muted">{pm[2].toFixed(2)}</td>
+                  <td class="num muted">{pm[0] != null ? pm[0].toFixed(2) : "—"}</td>
+                  <td class="num muted">{pm[1] != null ? pm[1].toFixed(2) : "—"}</td>
+                  <td class="num muted">{pm[2] != null ? pm[2].toFixed(2) : "—"}</td>
                   <td class="num mono">{rssKib != null ? fmtMem(rssKib) : "—"}</td>
                   <td>
                     <a

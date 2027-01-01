@@ -4,10 +4,14 @@ import LangIcon from "../components/LangIcon.astro";
 import data from "../data/benchmarks.json";
 
 const { languages, workloads, run, caveats, steady, memory, site } = data;
+const coldPasses = (run as any).cold_passes ?? run.passes;
+const steadyPasses = (run as any).steady_passes ?? run.passes;
+const coldPassLabel = coldPasses === 1 ? "1 pass" : `${coldPasses} passes`;
+const steadyPassLabel = steadyPasses === 1 ? "1 pass" : `${steadyPasses} passes`;
 ---
 <Base
   title="Methodology | langbench.org"
-  description="Fair and equal C-controlled ranking methodology, 3-pass sampling rules, compiler versions, and caveats for langbench.org."
+  description="Fair and equal C-controlled ranking methodology, sampling rules, compiler versions, and caveats for langbench.org."
   canonicalPath="/methodology/"
 >
   <main id="main-content" class="page" tabindex="-1">
@@ -48,11 +52,11 @@ const { languages, workloads, run, caveats, steady, memory, site } = data;
         </div>
         <div>
           <dt>Cold Sampling</dt>
-          <dd class="mono">{run.passes} passes × ({run.cold_warmup_per_pass}w + {run.cold_runs_per_pass}r) = {run.total_cold_samples.toLocaleString()} samples</dd>
+          <dd class="mono">{coldPassLabel} × ({run.cold_warmup_per_pass}w + {run.cold_runs_per_pass}r) = {run.total_cold_samples.toLocaleString()} samples</dd>
         </div>
         <div>
           <dt>Steady Sampling</dt>
-          <dd class="mono">{run.passes} passes × ({run.steady_warmup_per_pass}w + {run.steady_runs_per_pass}r) = {run.total_steady_samples.toLocaleString()} samples</dd>
+          <dd class="mono">{steadyPassLabel} × ({run.steady_warmup_per_pass}w + {run.steady_runs_per_pass}r) = {run.total_steady_samples.toLocaleString()} samples</dd>
         </div>
       </dl>
     </section>
@@ -66,7 +70,7 @@ const { languages, workloads, run, caveats, steady, memory, site } = data;
       </div>
 
       <div class="formula-box">
-        <div>ratio(L, w) = median_9_samples(L, w) / median_9_samples(C, w)</div>
+        <div>ratio(L, w) = median_{run.cold_samples_per_cell}_samples(L, w) / median_{run.cold_samples_per_cell}_samples(C, w)</div>
         <div>All-20 Ratio(L) = exp( (1/20) * sum_{"{w=1..20}"} ln(ratio(L, w)) )</div>
         <div>Score(L) = 100.0 / Ratio(L) &nbsp;&nbsp;[C = 1.000x = 100.0; higher score / lower ratio is faster]</div>
         <div>Balanced 50/50 ST/MT(L) = sqrt( Geomean_ST15(L) * Geomean_MT5(L) )</div>
@@ -77,9 +81,9 @@ const { languages, workloads, run, caveats, steady, memory, site } = data;
         <li><strong>Strict equal weight (All 20):</strong> Each of the 20 workloads contributes an exact 5% share, regardless of whether a benchmark runs in 10 ms or 800 ms. Long workloads cannot drown out short workloads.</li>
         <li><strong>Strict equal coverage:</strong> A language only gets ranked if it completes <code>20/20</code> workloads with exact <code>RESULT=</code> checksum parity against <code>benchmarks/expected.json</code>. Partial ports stay unranked so they cannot skew shared averages.</li>
         <li><strong>Active development &amp; up-to-date toolchains:</strong> Every language runs its current stable release and must remain actively maintained. Languages that stop receiving updates or go <strong>3 months</strong> without upstream updates are automatically removed from the benchmarks.</li>
-        <li><strong>Three passes, interleaved order:</strong> All {languages.length} languages run together in round-robin interleaved order across 3 independent passes (9 cold timed samples per cell). Interleaving spreads thermal drift and OS background noise evenly across languages.</li>
+        <li><strong>Interleaved cold sampling:</strong> All {languages.length} languages run together in round-robin interleaved order ({coldPassLabel}, {run.cold_samples_per_cell} cold timed samples per cell). Interleaving spreads thermal drift and OS background noise evenly across languages.</li>
         <li><strong>Multiple transparent views:</strong> Use <code>Compute 18</code> to exclude <code>08_binary_trees</code> and <code>20_mt_binary_trees</code> (which compare different memory models), or <code>Balanced 50/50</code> to weight single-threaded (15) and multi-threaded (5) equally.</li>
-        <li><strong>Noise band disclosure:</strong> Each language's 3-pass <code>[min–max]</code> spread is shown directly on the rankings page. Gaps smaller than ~1–2% fall inside normal run-to-run variance.</li>
+        <li><strong>Noise band disclosure:</strong> Each language's <code>[min–max]</code> spread is shown directly on the rankings page. Gaps smaller than ~1–2% fall inside normal run-to-run variance.</li>
       </ul>
     </section>
 
@@ -98,9 +102,9 @@ const { languages, workloads, run, caveats, steady, memory, site } = data;
     <section class="section">
       <div class="section-head">
         <div>
-          <h2>3. Steady-State Mode (In-Process, 3 Passes)</h2>
+          <h2>3. Steady-State Mode (In-Process, {steadyPasses} Passes)</h2>
           <p class="section-desc">
-            Separate in-process timing (<code>--steady</code>, {run.passes} passes × ({run.steady_warmup_per_pass}w + {run.steady_runs_per_pass}r) = {run.steady_samples_per_cell} timed iterations per workload) for languages supporting the in-process harness. Kept separate from cold-process rankings.
+            Separate in-process timing (<code>--steady</code>, {steadyPassLabel} × ({run.steady_warmup_per_pass}w + {run.steady_runs_per_pass}r) = {run.steady_samples_per_cell} timed iterations per workload) for languages supporting the in-process harness. Kept separate from cold-process rankings.
           </p>
         </div>
       </div>
@@ -221,7 +225,7 @@ const { languages, workloads, run, caveats, steady, memory, site } = data;
       <div class="api-grid">
         <div class="api-item">
           <a href="/api/results" class="mono">GET /api/results</a>
-          <p>Full 3-pass dataset, run environment, toolchains, cold matrix, and steady-state matrix.</p>
+          <p>Full benchmark dataset, run environment, toolchains, cold matrix, and steady-state matrix.</p>
         </div>
         <div class="api-item">
           <a href="/api/languages" class="mono">GET /api/languages</a>
