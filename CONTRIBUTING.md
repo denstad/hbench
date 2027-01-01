@@ -92,6 +92,7 @@ New workloads must be deterministic, CPU- or memory-bound, run in roughly 10–5
 ## License & PR Hygiene
 
 - All contributions to `hbench` (`hlangdev/hbench`) are submitted under the [BSD 3-Clause License](LICENSE). By opening a pull request, you confirm your changes are original work (or properly attributed compatible code) that you have the right to submit under the BSD 3-Clause License.
+- **Signed commits required:** All pull request commits must carry a GitHub-verified commit signature (SSH or GPG).
 - Keep pull requests focused on the files needed for your change.
 - Include the exact commands you ran, your compiler/runtime version, and your `20/20` `--check-only` parity output in the PR description.
 - Never include personal names, home directory paths, email addresses, machine hostnames, secrets, or generated scratch files in code, configs, or commit messages.
