@@ -259,20 +259,6 @@ code {
   background: var(--subtle);
 }
 
-.confetti-btn {
-  padding-inline: 8px;
-  min-inline-size: 34px;
-}
-
-.confetti-btn[aria-pressed="true"] {
-  border-color: var(--accent);
-  color: var(--accent);
-}
-
-.confetti-btn[aria-pressed="false"] {
-  opacity: 0.72;
-}
-
 .theme-btn {
   padding-inline: 8px;
   min-inline-size: 34px;
@@ -2089,33 +2075,7 @@ tbody tr {
   font-size: 0.8rem;
 }
 
-/* Seasonal New Year's Confetti Overlay */
-.lb-confetti-canvas {
-  position: fixed;
-  inset: 0;
-  inline-size: 100%;
-  block-size: 100%;
-  pointer-events: none;
-  z-index: 65;
-  opacity: 1;
-  transition: opacity 280ms ease;
-}
-
-:root[data-confetti="off"] .lb-confetti-canvas {
-  opacity: 0;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .lb-confetti-canvas {
-    transition: none;
-  }
-}
-
 @media (forced-colors: active) {
-  .lb-confetti-canvas {
-    display: none !important;
-  }
-
   :root[data-lang-theme] body {
     background-image: none;
   }
